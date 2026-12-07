@@ -1,0 +1,85 @@
+name: Publish films and TikTok links
+on:
+  push:
+    branches: [main]
+    paths:
+      - docs/media/videos/*.mp4
+      - docs/media/tiktok.json
+      - scripts/media.py
+      - .github/workflows/media.yml
+  workflow_dispatch:
+    inputs:
+      clip:
+        description: Film
+        type: choice
+        options: [teaser, trailer]
+        default: trailer
+      post_url:
+        description: Public TikTok video URL (optional)
+        type: string
+        required: false
+
+concurrency:
+  group: heymochi-films
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+      - name: Check both films and prepare the README links
+        env:
+          CLIP: ${{ inputs.clip || 'trailer' }}
+          POST_URL: ${{ inputs.post_url }}
+        run: |
+          if ! command -v ffprobe >/dev/null; then
+            sudo apt-get -qq update
+            sudo apt-get -y install --no-install-recommends ffmpeg
+          fi
+          python3 scripts/media.py --clip "$CLIP" --post-url "$POST_URL"
+          mkdir -p "$RUNNER_TEMP/films"
+          for label in Teaser Trailer; do
+            source="docs/media/videos/${label,,}.mp4"
+            ffprobe -v error -show_streams -of json "$source" | jq -e '
+              (.streams | length == 2) and
+              any(.streams[]; .codec_type == "video" and .codec_name == "h264" and .width == 1080 and .height == 1920) and
+              any(.streams[]; .codec_type == "audio" and .codec_name == "aac")' >/dev/null
+            ffmpeg -nostdin -loglevel error -xerror -i "$source" -f null -
+            cp "$source" "$RUNNER_TEMP/films/HeyMochi-$label.mp4"
+          done
+          (cd "$RUNNER_TEMP/films" && sha256sum *.mp4 > SHA256SUMS)
+      - name: Publish the verified downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(python3 scripts/media.py --tag)
+          state=$(gh release view "$tag" --json isDraft --jq '.isDraft' 2>/dev/null || true)
+          if [ -z "$state" ]; then
+            gh release create "$tag" --draft --target "$(git rev-parse HEAD)" --title "Winterküche · Teaser & Trailer" \
+              --notes "Zwei deutsche Hochkantfilme über HeyMochi. Die Projektadresse steht in beiden Abspännen." --latest=false
+            state=true
+          fi
+          if [ "$state" = true ]; then
+            gh release upload "$tag" "$RUNNER_TEMP/films/"* --clobber
+            gh release edit "$tag" --draft=false --latest=false
+          fi
+          gh release view "$tag" --json assets --jq '.assets[] | [.name, .digest] | @tsv' > "$RUNNER_TEMP/uploaded"
+          for asset in "$RUNNER_TEMP/films/"*; do
+            digest=$(sha256sum "$asset" | cut -d' ' -f1)
+            grep -Fxq "$(basename "$asset")"$'\t'"sha256:$digest" "$RUNNER_TEMP/uploaded"
+          done
+      - name: Update the public film section
+        run: |
+          git add -- README.md docs/media/tiktok.json
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Update Winterküche film links'
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi

@@ -2,7 +2,7 @@
 
 Mochi is a little rice cake who keeps you company on an Echo Show 5. Say something and his eyes turn toward you. As Home Assistant thinks, answers or needs you to try again, his expression changes with the conversation.
 
-[Release v0.2.0](https://github.com/bitvive/HeyMochi/releases/tag/v0.2.0) · [Catalog submission #26](https://github.com/HuskerMinion/techo5-addons/issues/26) · [Setup guide](mochi_setup/DOCS.md) · [Auf Deutsch](#auf-deutsch)
+[Release v0.2.0](https://github.com/bitvive/HeyMochi/releases/tag/v0.2.0) · [Catalog submission #26](https://github.com/HuskerMinion/techo5-addons/issues/26) · [Teaser & Trailer](#winterküche) · [Setup guide](mochi_setup/DOCS.md) · [Auf Deutsch](#auf-deutsch)
 
 ## Set up your own Echo
 
@@ -15,6 +15,21 @@ Mochi is a little rice cake who keeps you company on an Echo Show 5. Say somethi
 3. In your own Home Assistant, open **/local/heymochi/setup.html**. Connect your own OpenAI or Anthropic account, optionally authorize Google Calendar or Tasks, and assign your voice assistant to the Echo. The guide also covers the TECHO5 browser, wake word and an end-to-end voice test.
 
 [Deutsche Schritt-für-Schritt-Anleitung](mochi_setup/DOCS.md) · [Portable setup ZIP and checksum](https://github.com/bitvive/HeyMochi/releases/tag/setup-v0.3.0) · [TECHO5 firmware project](https://github.com/HuskerMinion/techo5)
+
+<!-- heymochi-films:start -->
+
+## Winterküche
+
+A snowy evening with Mochi, a bowl of udon and a nearly empty jar of miso. Both films are in German.
+
+| Teaser | Trailer |
+| --- | --- |
+| [<img alt="Teaser · 18 s" width="198" src="docs/media/videos/teaser.webp">](https://github.com/bitvive/HeyMochi/releases/download/winterkueche-78563e1b82ad2a6c/HeyMochi-Teaser.mp4) | [<img alt="Trailer · 36 s" width="198" src="docs/media/videos/trailer.webp">](https://github.com/bitvive/HeyMochi/releases/download/winterkueche-78563e1b82ad2a6c/HeyMochi-Trailer.mp4) |
+| [Teaser · 18 s · MP4](https://github.com/bitvive/HeyMochi/releases/download/winterkueche-78563e1b82ad2a6c/HeyMochi-Teaser.mp4) | [Trailer · 36 s · MP4](https://github.com/bitvive/HeyMochi/releases/download/winterkueche-78563e1b82ad2a6c/HeyMochi-Trailer.mp4) |
+
+[Bildergalerie · Kampagne, sechs Zimmer und Animationen](docs/media/README.md)
+
+<!-- heymochi-films:end -->
 
 ## On the Show 5
 
