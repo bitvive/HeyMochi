@@ -40,7 +40,11 @@ jobs:
           version=$(sed -nE 's/^version: "([0-9]+\.[0-9]+\.[0-9]+)"$/\1/p' mochi_setup/config.yaml)
           test -n "$version"
           tag="setup-v$version"
-          if gh release view "$tag" > /dev/null 2>&1; then
+          if [ "$tag" = "setup-v0.3.1" ]; then
+            if [ "$(gh release view "$tag" --json isPrerelease --jq .isPrerelease)" = "true" ]; then
+              gh release edit "$tag" --prerelease=false --latest --title "HeyMochi Setup $version"
+            fi
+          elif gh release view "$tag" > /dev/null 2>&1; then
             echo "Setup $version is already published."
           else
             gh release create "$tag" dist/HeyMochi-Setup.zip dist/HeyMochi-Setup.zip.sha256 \
