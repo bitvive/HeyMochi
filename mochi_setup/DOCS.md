@@ -1,0 +1,42 @@
+# HeyMochi Setup
+
+Dieses Setup richtet Mochis animiertes Zimmer auf dem eigenen Home Assistant ein. Die App prüft den Echo über die bestehende ESPHome-Verbindung und beendet sich nach dem Kopieren der Dateien. Jeder Haushalt verbindet seine eigenen Konten.
+
+**Privater Testumfang:** ein Echo Show 5 der ersten Generation (2019, H23K37, `checkers`) mit älterer Ausgangsfirmware und TECHO5 v1.6.66. Die genaue ursprüngliche Fire-OS-Version ist unbestätigt. Das öffentliche Setup ist eine Vorabversion. Für andere Geräte und Firmwarestände liegt kein privater Hardwaretest vor.
+
+## 1. TECHO5 koppeln
+
+Vorausgesetzt sind ein laufendes TECHO5 auf dem Echo und ein eigener Home Assistant. Für alle enthaltenen Blaupausen verwende Home Assistant ab 2026.12. Die Gesamtinstallation ab Amazon-Firmware ist geräteabhängig und kann Gerätedaten löschen. Prüfe Modell und Kompatibilität beim TECHO5-Projekt. Der Mochi-Installer beginnt auf dem laufenden TECHO5. [TECHO5](https://github.com/HuskerMinion/techo5)
+
+1. Verbinde Echo und Home Assistant im Heimnetz. Öffne im TECHO5-Assistenten **Home Assistant → Add it** und nimm den gefundenen Echo unter **Einstellungen → Geräte & Dienste → ESPHome** an.
+2. Falls der Echo nicht entdeckt wird, wähle auf dem Echo **Type the key**. Gib seine angezeigte IP-Adresse bzw. seinen Hostnamen, Port und Kopplungsschlüssel im ESPHome-Dialog deiner eigenen Instanz ein.
+3. Auf der Geräteseite muss der Assist-Satellit erreichbar sein. Bei mehreren gekoppelten TECHO5 Show 5 kopiere die Entitäts-ID des gewünschten Satelliten in die App-Option **satellite**. Bei genau einem Gerät bleibt das Feld leer. [ESPHome hinzufügen](https://my.home-assistant.io/redirect/config_flow_start/?domain=esphome) · [TECHO5-Einrichtung](https://github.com/HuskerMinion/techo5/blob/v1.6.66/docs/setup.md)
+
+## 2. Mochi installieren
+
+**Home Assistant OS, amd64 oder aarch64.** Füge das HeyMochi-App-Repository über den Button hinzu. Öffne im App-Store **HeyMochi Setup**, wähle **Installieren** und dann **Starten**. Die App fragt die Modellkennung und den Verbindungszustand des ESPHome-Satelliten über die lokale Home-Assistant-API ab. Erst bei erreichbarem Echo installiert sie Zimmer und Blaupausen. Ein erfolgreich beendeter Lauf erscheint als gestoppte App. Das Ergebnis steht im App-Protokoll. [Repository in Home Assistant hinzufügen](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fbitvive%2FHeyMochi)
+
+**Home Assistant Container oder Installation per Skript.** Lade das Setup-ZIP und die Prüfsumme aus der Vorabversion. Mit `shasum -a 256 -c HeyMochi-Setup.zip.sha256` im Download-Ordner prüfen und das ZIP entpacken. Starte im entpackten Ordner auf Linux, macOS oder WSL mit Python ab 3.9 folgendes Kommando. Ersetze den Pfad durch den Konfigurationsordner, der die Datei `configuration.yaml` deiner laufenden Instanz enthält. [Setup-Download](https://github.com/bitvive/HeyMochi/releases/tag/setup-v0.3.0)
+
+```sh
+python3 install.py --config /pfad/zur/ha-konfiguration --ha-url http://127.0.0.1:8123
+```
+
+Der Befehl fragt verdeckt nach einem Home-Assistant-Zugriffstoken eines Administrators für die Geräteprüfung. Erstelle es in deinem eigenen HA-Profil unter **Sicherheit** und widerrufe es nach der Einrichtung. Für eine entfernte Instanz verwende ihre eigene HTTPS-Adresse. Bei mehreren Echo-Geräten ergänze `--satellite` mit der gewünschten Entitäts-ID. Home Assistant OS verwendet automatisch seine interne App-Berechtigung.
+
+## 3. Eigene Konten und Zimmer einrichten
+
+Öffne unter der Adresse deines Home Assistant den Pfad **/local/heymochi/setup.html**. Wenn der Installer den Ordner `www` erstmals angelegt hat, starte Home Assistant einmal neu. [Setup unter der HA-Standardadresse öffnen](http://homeassistant.local:8123/local/heymochi/setup.html)
+
+- **OpenAI oder Claude:** Der lokale Einrichtungsdialog öffnet die gewünschte offizielle Integration. Gib dort deinen Anbieter-API-Schlüssel ein und wähle den Agenten im Sprachassistenten. Vorhandene Integrationen lassen sich wiederverwenden. Für Hausbefehle steht auch der lokale HA-Agent zur Verfügung. [OpenAI](https://www.home-assistant.io/integrations/openai_conversation/) · [Anthropic](https://www.home-assistant.io/integrations/anthropic/)
+- **Google Kalender und Google Tasks:** Optional das eigene Cloud-Projekt, die benötigte API und die OAuth-Webanwendung einrichten. Registriere bei Google die Weiterleitungsadresse `https://my.home-assistant.io/redirect/oauth`. Client-ID und Client-Secret gibst du in Home Assistant ein. Das Google-Passwort gehört auf die Anmeldeseite von Google. Wähle anschließend den gewünschten Kalender und die Aufgabenliste in der Blaupause. [Google Kalender](https://www.home-assistant.io/integrations/google/) · [Google Tasks](https://www.home-assistant.io/integrations/google_tasks/)
+- **Echo:** Wähle den Assistenten für den Satelliten. Installiere den TECHO5-Browser aus dem Gerätekatalog und öffne die im Setup angezeigte Zimmeradresse. Das generische Weckwort „Hey Mochi“ ist als optionaler Download im lokalen Setup enthalten. Für OpenAI Speech-to-Speech bietet TECHO5 zusätzlich seinen eigenen Modus unter **Voice → Realtime voice**. Er verwendet den dort eingerichteten Zugang und hat einen eigenen Werkzeugumfang. [TECHO5-Browser](https://github.com/HuskerMinion/techo5-browser) · [TECHO5-Sprachmodi](https://github.com/HuskerMinion/techo5/blob/v1.6.66/docs/setup.md#realtime-voice)
+- **Automationen:** Mit den drei installierten Blaupausen kannst du die Rückkehr ins Zimmer, die Lesezeit und Erinnerungen aktivieren. Der Dialog führt zur Geräteauswahl. Wer Aufgaben- oder Kalendererinnerungen einschaltet, bestimmt damit auch, welche Titel auf dem Echo erscheinen bzw. vorgelesen werden.
+
+**Funktionstest:** Wecktaste drücken und „Wie spät ist es?“ fragen. Danach das Zimmer öffnen und auf Mochis Teetisch tippen. Mit aktivierter Lesezeit „Starte Mochis Lesezeit“ sagen und prüfen, ob die gewählte Lampe und die Buchszene reagieren.
+
+## Dateien und Wiederholung
+
+Die App braucht Schreibzugriff auf den HA-Konfigurationsordner für `www/heymochi`, `blueprints/automation/heymochi` und die Prüfsummen in `.heymochi-setup.json`. Der Installer prüft jede Paketdatei vor dem Schreiben. Ein erneuter Lauf überspringt identische Dateien und meldet lokale Änderungen vor dem Überschreiben. Bei einem Konflikt die betroffene Datei sichern und aus dem Installationspfad verschieben. Danach das Setup erneut starten. Die Kontodaten verwalten die jeweils gewählten Home-Assistant-Integrationen. Die statischen Zimmerdateien unter `/local/` sind für jeden erreichbar, der diese HA-Adresse erreichen kann.
+
+Für die Deinstallation zuerst die aus den Mochi-Blaupausen erstellten Automationen deaktivieren und entfernen. Anschließend die beiden Mochi-Ordner und die Prüfsummendatei aus der eigenen HA-Konfiguration entfernen. Auf Home Assistant OS lässt sich die Setup-App bereits nach der Einrichtung deinstallieren.

@@ -1,0 +1,10 @@
+.DS_Store
+__pycache__/
+*.pyc
+dist/
+.env*
+*.pem
+*.key
+*.zip
+.storage/
+.codex-attachments/

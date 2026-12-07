@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="270" height="40" viewBox="0 0 270 40" role="img" aria-labelledby="title">
+  <title id="title">Setup starten · In progress</title>
+  <rect x="1" y="1" width="268" height="38" rx="9" fill="#243d3c" stroke="#79918e"/>
+  <g transform="translate(11 7)">
+    <path d="M1 18C1 11 5 4 13 4c9 0 14 7 14 14 0 7-26 7-26 0Z" fill="#fff5df"/>
+    <g fill="#282d30"><ellipse cx="9" cy="14" rx="2.4" ry="3.3"/><ellipse cx="19" cy="14" rx="2.4" ry="3.3"/></g>
+    <g fill="white"><circle cx="8.5" cy="13" r=".9"/><circle cx="18.5" cy="13" r=".9"/></g>
+  </g>
+  <g font-family="system-ui,sans-serif">
+    <text x="46" y="26" fill="#fff9ee" font-weight="650" font-size="16">Setup starten</text>
+    <rect x="161" y="8" width="98" height="24" rx="12" fill="#f3d9a8"/>
+    <text x="210" y="24.8" text-anchor="middle" fill="#473218" font-size="12" font-weight="600">In progress</text>
+  </g>
+</svg>

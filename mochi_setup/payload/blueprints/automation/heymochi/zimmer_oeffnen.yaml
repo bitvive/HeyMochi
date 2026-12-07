@@ -1,0 +1,59 @@
+blueprint:
+  name: Mochis Zimmer automatisch öffnen
+  description: Öffnet das Zimmer nach einem Echo-Neustart und nach einem Assist-Gespräch.
+  domain: automation
+  input:
+    boot_time:
+      name: Sensor für den letzten Gerätestart des Echo
+      selector:
+        entity:
+          filter:
+            - domain: sensor
+              device_class: timestamp
+    satellite:
+      name: Assist-Satellit des Echo
+      selector:
+        entity:
+          filter:
+            - domain: assist_satellite
+    browser_showing:
+      name: Browser Showing des Echo
+      selector:
+        entity:
+          filter:
+            - domain: binary_sensor
+    addon_action:
+      name: ESPHome-Aktion des Echo (endet auf _addon_command)
+      selector:
+        text: {}
+    room_url:
+      name: Vom Echo erreichbare Zimmeradresse bis einschließlich index.html
+      default: "http://homeassistant.local:8123/local/heymochi/index.html"
+      selector:
+        text: {}
+mode: restart
+variables:
+  sat: !input satellite
+  showing: !input browser_showing
+  addon_action: !input addon_action
+  room_url: !input room_url
+triggers:
+  - trigger: state
+    entity_id: !input boot_time
+    not_to: [unknown, unavailable]
+  - trigger: state
+    entity_id: !input satellite
+    from: [listening, processing, responding]
+    to: idle
+    for: "00:00:03"
+actions:
+  - wait_template: "{{ is_state(sat, 'idle') and states(showing) in ['on','off'] }}"
+    timeout: "00:01:00"
+    continue_on_timeout: false
+  - condition: template
+    value_template: "{{ is_state(showing, 'off') }}"
+  - action: "{{ addon_action }}"
+    data:
+      addon: techo5-browser
+      command: open
+      args: "{{ {'url': room_url ~ '?display'} | to_json }}"

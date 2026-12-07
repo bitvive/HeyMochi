@@ -1,0 +1,78 @@
+blueprint:
+  name: Mochis Winterstube
+  description: >-
+    Zeigt die Winterstube auf dem gewählten TECHO5. „Starte Mochis Lesezeit“
+    schaltet das ausgewählte Leselicht ein und öffnet das Zimmer beim Buch.
+    Die Sätze adressieren diesen einen Show auch von einem anderen Assist-Gerät.
+  domain: automation
+  input:
+    addon_action:
+      name: Browser-Aktion des Show
+      description: Vollständigen Aktionsnamen aus den Entwicklerwerkzeugen übernehmen, etwa esphome.wohnzimmer_addon_command.
+      selector:
+        text: {}
+    room_url:
+      name: Vom Echo erreichbare Zimmeradresse bis einschließlich index.html
+      default: "http://homeassistant.local:8123/local/heymochi/index.html"
+      selector:
+        text: {}
+    reading_light:
+      name: Mochis Leselicht
+      selector:
+        entity:
+          filter:
+            - domain: light
+mode: single
+triggers:
+  - trigger: conversation
+    id: room
+    command:
+      - "(zeige|zeig|öffne) [mir] Mochis (Zimmer|Winterstube)"
+  - trigger: conversation
+    id: read
+    command:
+      - "(starte|beginne) Mochis Lesezeit"
+  - trigger: conversation
+    id: finish
+    command:
+      - "beende Mochis Lesezeit"
+variables:
+  addon_action: !input addon_action
+  room_url: !input room_url
+  reading_light: !input reading_light
+actions:
+  - if: "{{ trigger.id in ['read', 'finish'] }}"
+    then:
+      - if: "{{ states(reading_light) in ['unknown', 'unavailable'] }}"
+        then:
+          - set_conversation_response: "Ich erreiche das Leselicht gerade nicht."
+          - stop: Leselicht nicht erreichbar
+      - action: "{{ 'light.turn_on' if trigger.id == 'read' else 'light.turn_off' }}"
+        target:
+          entity_id: !input reading_light
+      - wait_template: "{{ is_state(reading_light, 'on' if trigger.id == 'read' else 'off') }}"
+        timeout: "00:00:04"
+        continue_on_timeout: true
+      - if: "{{ not wait.completed }}"
+        then:
+          - set_conversation_response: "Vom Leselicht kam noch keine Bestätigung."
+          - stop: Rückmeldung ausgeblieben
+      - if: "{{ trigger.id == 'finish' }}"
+        then:
+          - set_conversation_response: "Das Leselicht ist aus."
+          - stop: Lesezeit beendet
+  - if: "{{ trigger.id == 'read' }}"
+    then:
+      - action: "{{ addon_action }}"
+        data:
+          addon: techo5-browser
+          command: open
+          args: "{{ {'url': room_url ~ '?display&start=lesen'} | to_json }}"
+      - set_conversation_response: "Das Leselicht ist an. Ich hole mein Buch."
+    else:
+      - action: "{{ addon_action }}"
+        data:
+          addon: techo5-browser
+          command: open
+          args: "{{ {'url': room_url ~ '?display'} | to_json }}"
+      - set_conversation_response: "Ich öffne meine Winterstube."

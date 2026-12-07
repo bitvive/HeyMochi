@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>HeyMochi! einrichten</title>
+  <link rel="icon" href="assets/haus/mochi.png">
+  <link rel="stylesheet" href="setup.css">
+  <script defer src="setup.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <img src="assets/haus/mochi.png" width="72" height="72" alt="">
+      <h1>HeyMochi! einrichten</h1>
+      <p>Privat auf einem Echo Show 5 der ersten Generation mit älterer Firmware und TECHO5 v1.6.66 erprobt. Das öffentliche Setup ist in Entwicklung.</p>
+    </header>
+    <section>
+      <h2>Verbindung zum Echo</h2>
+      <p>Der Installer hat einen erreichbaren TECHO5 Echo Show 5 über ESPHome bestätigt. Die weiteren Einstellungen gehören zu diesem Echo und deiner Home-Assistant-Instanz.</p>
+      <a href="/_my_redirect/integrations">Gekoppelte Geräte öffnen</a>
+    </section>
+    <section>
+      <h2>Gesprächsagent auswählen</h2>
+      <p>Für OpenAI oder Claude gibst du deinen eigenen API-Schlüssel im Dialog von Home Assistant ein. Die API-Nutzung wird über dein Anbieterkonto abgerechnet. Für lokale Hausbefehle kannst du direkt den Gesprächsagenten <b>Home Assistant</b> wählen.</p>
+      <a class="button" href="/_my_redirect/config_flow_start?domain=openai_conversation">OpenAI verbinden</a>
+      <a class="button" href="/_my_redirect/config_flow_start?domain=anthropic">Claude verbinden</a>
+      <p>Lege unter <b>Sprachassistenten</b> einen Assistenten namens <b>Mochi</b> an. Wähle Deutsch, deinen Gesprächsagenten und verfügbare Dienste für Spracherkennung und Sprachausgabe. Lokale Optionen sind Whisper und Piper. Weise den Assistenten dem ESPHome-Satelliten zu und wähle auf dem Echo <b>Answered by → Home Assistant</b>.</p>
+      <a href="/_my_redirect/voice_assistants">Sprachassistenten öffnen</a>
+      <p>Probiere mit der Wecktaste „Wie spät ist es?“. Für Haussteuerung aktiviere beim KI-Agenten die Steuerung über Assist und gib die gewünschten Geräte unter <b>Sprachassistenten → Freigeben</b> frei.</p>
+      <details><summary>„Hey Mochi“ als Weckwort verwenden</summary>
+        <p>Zum Ausprobieren genügt ein vorinstalliertes Weckwort. Für „Hey Mochi“ lade beide Dateien herunter. Öffne in TECHO5 <b>Voice → Wake words of your own</b>, importiere das synthetisch trainierte Modell und wähle es im Weckwortplatz des Satelliten. Die Erkennung hängt von Stimme und Raum ab.</p>
+        <a download href="wake/hey_mochi.json">Modelldaten (JSON)</a> · <a download href="wake/hey_mochi.tflite">Weckwort (TFLite)</a>
+      </details>
+    </section>
+    <section>
+      <h2>Google-Konto verbinden <small>Optional</small></h2>
+      <p>Wähle die Dienste, die du verwenden möchtest. Für jeden Dienst die zugehörige API im eigenen Google-Cloud-Projekt aktivieren, den OAuth-Client vom Typ <b>Webanwendung</b> einrichten und dessen Client-ID und Client-Secret in Home Assistant hinterlegen. Die offiziellen Anleitungen nennen die Weiterleitungsadresse. Bei Google meldest du dich mit deinem Konto an und bestätigst den Zugriff.</p>
+      <a class="button" href="/_my_redirect/config_flow_start?domain=google">Google Kalender verbinden</a>
+      <a class="button" href="/_my_redirect/config_flow_start?domain=google_tasks">Google Tasks verbinden</a>
+      <p><a href="https://www.home-assistant.io/integrations/google/">Anleitung für Kalender</a> · <a href="https://www.home-assistant.io/integrations/google_tasks/">Anleitung für Tasks</a></p>
+    </section>
+    <section>
+      <h2>Mochis Zimmer öffnen</h2>
+      <p>Installiere auf dem Echo unter <b>System → Add-ons</b> den <b>Browser</b>. Warte, bis die Browser-Laufzeit bereit ist. Speichere die Zimmeradresse im Browser-Add-on als Seite <b>Mochi</b> und öffne sie. Verwende eine Adresse, die der Echo im Heimnetz erreicht.</p>
+      <p class="address"><code id="room-url">/local/heymochi/index.html</code></p>
+      <a class="button" href="index.html?display">Zimmer hier ausprobieren</a>
+    </section>
+    <section>
+      <h2>Automationen einschalten</h2>
+      <p>Öffne die Blaupausen und erstelle aus den gewünschten Mochi-Vorlagen jeweils eine Automatisierung. Falls sie fehlen, lade die Automationen in Home Assistant neu. Trage die Zimmeradresse bis <code>index.html</code> ein. Die Aktion deines Echo findest du in den Entwicklerwerkzeugen unter <b>Aktionen</b> über die Suche nach <code>addon_command</code>.</p>
+      <ul>
+        <li><b>Mochis Zimmer automatisch öffnen</b> öffnet das Zimmer nach dem Gerätestart und nach einem Gespräch. Wähle Startzeit-Sensor, Browser Showing und Assist-Satellit desselben Echo.</li>
+        <li><b>Mochis Winterstube</b> verbindet „Starte Mochis Lesezeit“ mit der gewählten Lampe und dem Buch im Zimmer.</li>
+        <li><b>Mochis Aufgaben und Kalender</b> verwendet die ausdrücklich gewählte Liste und den Kalender. Erinnerungen zeigen Titel auf dem Echo an und können sie vorlesen. Dafür eignen sich auch lokale Listen und Kalender.</li>
+      </ul>
+      <a class="button" href="/_my_redirect/blueprints">Blaupausen öffnen</a>
+    </section>
+  </main>
+</body>
+</html>

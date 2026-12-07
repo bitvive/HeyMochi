@@ -1,0 +1,178 @@
+blueprint:
+  name: Mochis Aufgaben und Kalender
+  description: >-
+    Mochi reagiert auf neue und abgehakte Aufgaben. Er erinnert vor Terminen
+    und morgens um 7 Uhr an ganztägige Einträge. Von 22 bis 7 Uhr erscheinen
+    Terminerinnerungen still in Home Assistant.
+  domain: automation
+  homeassistant:
+    min_version: 2026.12.0
+  input:
+    todo_list:
+      name: Aufgabenliste
+      selector:
+        entity:
+          filter:
+            - domain: todo
+    calendar:
+      name: Kalender
+      selector:
+        entity:
+          filter:
+            - domain: calendar
+    lead:
+      name: Vorlauf für Termine mit Uhrzeit
+      default: "-00:10:00"
+      selector:
+        select:
+          options:
+            - {label: Zum Beginn, value: "00:00:00"}
+            - {label: 5 Minuten vorher, value: "-00:05:00"}
+            - {label: 10 Minuten vorher, value: "-00:10:00"}
+            - {label: 30 Minuten vorher, value: "-00:30:00"}
+    satellite:
+      name: Assist-Satellit des Show
+      selector:
+        entity:
+          filter:
+            - domain: assist_satellite
+    room_url:
+      name: Adresse der Winterstube
+      description: Vollständige vom Show erreichbare Adresse bis einschließlich index.html.
+      default: "http://homeassistant.local:8123/local/heymochi/index.html"
+      selector:
+        text: {}
+    addon_action:
+      name: Browser-Aktion des Show
+      description: Zum Beispiel esphome.wohnzimmer_addon_command.
+      selector:
+        text: {}
+mode: queued
+max: 25
+triggers:
+  - trigger: todo.item_added
+    target:
+      entity_id: !input todo_list
+    id: notieren
+  - trigger: todo.item_completed
+    target:
+      entity_id: !input todo_list
+    id: abhaken
+  - trigger: calendar
+    entity_id: !input calendar
+    event: start
+    offset: !input lead
+    id: termin
+  - trigger: time
+    at: "07:00:00"
+    id: ganztag
+conditions:
+  - condition: template
+    value_template: >-
+      {{ trigger.id != 'termin' or not trigger.calendar_event.all_day }}
+variables:
+  satellite: !input satellite
+  calendar: !input calendar
+  todo_list: !input todo_list
+  room_url: !input room_url
+  addon_action: !input addon_action
+  is_calendar: "{{ trigger.id in ['termin', 'ganztag'] }}"
+  scene: "{{ 'kalender' if is_calendar else trigger.id }}"
+actions:
+  - if: "{{ trigger.id == 'ganztag' }}"
+    then:
+      - action: calendar.get_events
+        target:
+          entity_id: !input calendar
+        data:
+          start_date_time: "{{ today_at('00:00').isoformat() }}"
+          end_date_time: "{{ (today_at('00:00') + timedelta(days=1)).isoformat() }}"
+        response_variable: agenda
+  - variables:
+      message: >-
+        {% if trigger.id == 'ganztag' %}
+          {% set titles = agenda[calendar].events | selectattr('start', 'eq', now().date().isoformat())
+                          | map(attribute='summary') | list %}
+          {{ 'Heute im Kalender: ' ~ titles | join(', ') if titles else '' }}
+        {% elif trigger.id == 'termin' %}
+          Am {{ as_local(as_datetime(trigger.calendar_event.start)).strftime('%d.%m. um %H:%M') }} Uhr beginnt „{{ trigger.calendar_event.summary }}“.
+        {% elif trigger.id == 'notieren' %}
+          {{ 'Aufgabe notiert' if trigger.item_ids | count == 1 else 'Aufgaben notiert' }}
+        {% else %}
+          {{ 'Aufgabe abgehakt' if trigger.item_ids | count == 1 else 'Aufgaben abgehakt' }}
+        {% endif %}
+  - condition: template
+    value_template: "{{ message | length > 0 }}"
+  - if: "{{ 7 <= now().hour < 22 }}"
+    then:
+      - wait_template: "{{ is_state(satellite, 'idle') }}"
+        timeout: "00:00:30"
+        continue_on_timeout: true
+  - if: "{{ not (7 <= now().hour < 22) or not is_state(satellite, 'idle') }}"
+    then:
+      - if: "{{ is_calendar }}"
+        then:
+          - action: persistent_notification.create
+            data:
+              title: Mochis Terminerinnerung
+              message: "{{ message }}"
+      - stop: Nachtruhe oder Satellit beschäftigt
+  - if: "{{ is_calendar }}"
+    then:
+      - action: assist_satellite.announce
+        continue_on_error: true
+        target:
+          entity_id: !input satellite
+        data:
+          preannounce_media_id: /local/heymochi/assets/toene/kalender.wav
+          message: "{{ message }}"
+    else:
+      - action: todo.get_items
+        continue_on_error: true
+        target:
+          entity_id: !input todo_list
+        data:
+          status: "{{ 'needs_action' if scene == 'notieren' else 'completed' }}"
+        response_variable: list_response
+      - variables:
+          message: >-
+            {% set items = (list_response | default({})).get(todo_list, {}).get('items', []) %}
+            {% set titles = items | selectattr('uid', 'in', trigger.item_ids) | map(attribute='summary') | list %}
+            {{ message ~ ' · ' ~ titles | join(', ') if titles else message }}
+      - action: assist_satellite.announce
+        continue_on_error: true
+        target:
+          entity_id: !input satellite
+        data:
+          preannounce: false
+          media_id: "/local/heymochi/assets/toene/{{ scene }}.wav"
+  - variables:
+      browser_reply: {}
+      card_url: >-
+        {{ room_url ~ '?display&start=' ~ scene ~ '&t=' ~ now().timestamp()
+           ~ '#text=' ~ (message[:100] | urlencode) }}
+  - repeat:
+      sequence:
+        - wait_template: "{{ is_state(satellite, 'idle') }}"
+          timeout: "00:00:10"
+          continue_on_timeout: true
+        - if: "{{ is_state(satellite, 'idle') }}"
+          then:
+            - action: "{{ addon_action }}"
+              continue_on_error: true
+              response_variable: browser_reply
+              data:
+                addon: techo5-browser
+                command: open
+                args: "{{ {'url': card_url} | to_json }}"
+        - if: "{{ not (browser_reply | default({}, true)).get('text', '').startswith('Opening ') and repeat.index < 3 }}"
+          then:
+            - delay: "00:00:03"
+      until: "{{ (browser_reply | default({}, true)).get('text', '').startswith('Opening ') or repeat.index >= 3 }}"
+  - if: "{{ is_calendar and not (browser_reply | default({}, true)).get('text', '').startswith('Opening ') }}"
+    then:
+      - action: persistent_notification.create
+        data:
+          title: Mochis Terminerinnerung
+          message: "{{ message }}"
+  - delay: "00:00:07"

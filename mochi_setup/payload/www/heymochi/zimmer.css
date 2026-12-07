@@ -1,0 +1,90 @@
+:root {
+  color-scheme: light;
+  --paper: #f7f3eb;
+  --ink: #292a35;
+  --quiet: #59574e;
+  --rule: #cec6b6;
+  --night: #34425b;
+  font-family: "DM Sans", "Helvetica Neue", Arial, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { width: min(1056px, 100%); margin: 0 auto; padding: 38px 48px; }
+header, .tools, .scene-controls, .activity, #auto { display: flex; align-items: center; }
+header { justify-content: space-between; gap: 18px; margin-bottom: 20px; }
+h1 { margin: 0; font: 500 clamp(31px, 4vw, 52px)/1.08 "Baskervville", "Iowan Old Style", Georgia, serif; letter-spacing: -.045em; }
+.tools { gap: 8px; }
+button { font: inherit; font-size: 13px; font-weight: 550; color: var(--ink); cursor: pointer; touch-action: manipulation; }
+button:focus-visible, canvas:focus-visible { outline: 3px solid #9a5d19; outline-offset: 3px; }
+.tools button, #back { padding: 9px 14px; border-radius: 20px; background: transparent; border: 1px solid var(--rule); }
+.tools button:hover, .choices button:hover { border-color: var(--night); }
+.frame { position: relative; aspect-ratio: 2 / 1; background: #654831; border-radius: 14px; box-shadow: 0 12px 30px -14px #59402e80; }
+.frame .room, .frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; }
+.frame .room { display: block; }
+.frame.night .room { filter: brightness(.56) saturate(.80); }
+.frame.night canvas { filter: brightness(.83); }
+.caption { position: absolute; left: 50%; top: 5%; transform: translateX(-50%); margin: 0; padding: 8px 18px; max-width: 90%; width: max-content; overflow-wrap: anywhere; text-align: center; border-radius: 16px; background: #312821ed; color: #fff3dc; font-size: clamp(13px, 2vw, 19px); pointer-events: none; }
+.frame canvas { touch-action: manipulation; cursor: pointer; }
+#back { display: none; }
+.scene-controls { justify-content: space-between; gap: 18px; padding: 14px 0 16px; border-bottom: 1px solid var(--rule); }
+.activity { gap: 9px; margin: 0; color: var(--quiet); font-size: 14px; }
+.dot { height: 7px; width: 7px; border-radius: 50%; background: #648163; }
+#auto { gap: 9px; padding: 4px 0 4px 10px; border: 0; background: transparent; }
+.switch { width: 26px; height: 15px; border-radius: 25px; padding: 3px; background: #958e81; }
+.switch::before { content: ''; display: block; width: 9px; height: 9px; border-radius: 50%; background: white; }
+#auto[aria-pressed=true] .switch { background: var(--night); }
+#auto[aria-pressed=true] .switch::before { transform: translateX(11px); }
+.actions { display: grid; grid-template-columns: 1fr 1.15fr .85fr; gap: 22px; margin-top: 21px; }
+fieldset { min-width: 0; margin: 0; padding: 0; border: none; }
+legend { margin-bottom: 10px; padding: 0; font: 500 23px/1.1 "Baskervville","Iowan Old Style",Georgia,serif; }
+.choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.choices button { border: 1px solid var(--rule); border-radius: 16px; padding: 7px 12px; background: transparent; }
+.choices button[aria-pressed=true] { border-color: var(--night); background: var(--night); color: white; }
+.hint { color: var(--quiet); font-size: 13px; margin: 20px 0 0; }
+body.immersive { overflow: hidden; background: #17191f; }
+body.immersive main { width: 100%; max-width: none; height: 100dvh; padding: 0; display: grid; place-items: center; }
+body.immersive header, body.immersive .scene-controls, body.immersive .actions, body.immersive .hint { display: none; }
+body.immersive .frame { width: min(100vw, 200dvh); border-radius: 0; }
+body.immersive #back { display: block; position: absolute; right: 12px; top: 12px; background: #f7f3ebeb; opacity: 0; pointer-events: none; }
+body.immersive.show-tools #back, body.immersive #back:focus-visible { opacity: 1; pointer-events: auto; }
+@media (max-width: 660px) {
+  main { padding: 22px 16px; }
+  header { gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .tools button { padding: 7px 11px; }
+  .actions { grid-template-columns: 1fr; gap: 17px; }
+  .frame { border-radius: 9px; }
+  .scene-controls { gap: 8px; }
+}
+:root { --ink:#382f2a; --quiet:#665d50; --night:#483c35; --accent:#9a4935; }
+main { width:min(1136px,100%); }
+.frame { overflow:hidden; }
+.frame.arriving canvas { visibility:hidden; }
+.house { position:relative; }
+#rooms { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:10px; margin:16px 0 0; }
+#rooms button { position:relative; display:grid; align-items:end; min-width:0; height:69px; padding:0; overflow:hidden; border:0; border-radius:7px; color:#fff9ef; text-align:left; background:#493623; }
+#rooms img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:.87; }
+#rooms span { position:relative; width:100%; padding:16px 10px 8px; background:linear-gradient(transparent,rgba(35,24,17,.90)); }
+#rooms button[aria-pressed=true] { outline:2px solid var(--accent);outline-offset:2px; }
+#rooms button[aria-pressed=true] span::after { content:'✓'; float:right; }
+#rooms button:focus-visible { outline:3px solid #97581b; outline-offset:3px; }
+.weather { color:var(--quiet); font-size:12px; margin-right:auto; }
+#wake { border:1px solid var(--rule); border-radius:20px; background:#fff7e6; padding:6px 12px; }
+.choices button { min-height:34px; }
+button[hidden] {display:none!important;}
+body.immersive .house { width:min(100vw,200dvh); }
+body.immersive #rooms { display:none; position:absolute; left:12px; right:12px; bottom:10px; margin:0; gap:5px; }
+body.immersive.show-tools #rooms, body.immersive .house:has(#rooms :focus-visible) #rooms { display:grid; }
+body.immersive #rooms button { height:32px; border:1px solid #b5a286; }
+body.immersive #rooms img { display:none; }
+body.immersive #rooms span { text-align:center; font-size:12px; padding:7px 3px; background:#3d332b; }
+body.immersive #rooms button[aria-pressed=true] span { background:#82442f; }
+body.immersive #rooms button[aria-pressed=true] span::after { float:none; margin-left:3px; }
+@media(max-width:700px) {
+  #rooms { grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+  #rooms button {height:51px;}
+  #rooms span {padding:8px;font-size:12px;}
+  .scene-controls {flex-wrap:wrap;}
+  body.immersive #rooms {grid-template-columns:repeat(6,minmax(0,1fr));}
+}

@@ -1,0 +1,18 @@
+name: HeyMochi Setup
+slug: heymochi_setup
+version: "0.3.0"
+description: Installiert Mochis Zimmer, den Einrichtungsdialog und die Automationsvorlagen.
+url: https://github.com/bitvive/HeyMochi/tree/main/mochi_setup
+arch: [amd64, aarch64]
+startup: once
+boot: manual_only
+init: false
+homeassistant_api: true
+map:
+  - type: homeassistant_config
+    path: /homeassistant
+    read_only: false
+options:
+  satellite: ""
+schema:
+  satellite: str?

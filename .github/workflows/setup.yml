@@ -1,0 +1,49 @@
+name: Build the Home Assistant setup
+on:
+  push:
+    branches: [main]
+    paths:
+      - mochi_setup/**
+      - repository.yaml
+      - scripts/*-setup.py
+      - .github/workflows/setup.yml
+  workflow_dispatch:
+
+concurrency:
+  group: heymochi-setup-release
+  cancel-in-progress: false
+
+jobs:
+  setup:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build and verify the portable kit
+        run: |
+          python3 scripts/build-setup.py
+          python3 scripts/check-setup.py dist/HeyMochi-Setup.zip
+          (cd dist && sha256sum -c HeyMochi-Setup.zip.sha256)
+      - name: Verify the Home Assistant app image and its payload
+        run: |
+          docker build --tag heymochi-setup mochi_setup
+          docker run --rm --network none heymochi-setup python -Bc 'from install import ROOT, checksum, manifest; files = manifest(); assert all(checksum((ROOT / "payload" / name).read_bytes()) == digest for name, digest in files.items())'
+      - name: Publish the setup preview
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -nE 's/^version: "([0-9]+\.[0-9]+\.[0-9]+)"$/\1/p' mochi_setup/config.yaml)
+          test -n "$version"
+          tag="setup-v$version"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "Setup $version is already published."
+          else
+            gh release create "$tag" dist/HeyMochi-Setup.zip dist/HeyMochi-Setup.zip.sha256 \
+              --target "$GITHUB_SHA" --prerelease --latest=false --title "HeyMochi Setup $version · In progress" \
+              --notes "Home Assistant setup for an already paired TECHO5 Echo Show 5. Private hardware testing is limited to one first-generation unit with older stock firmware and TECHO5 v1.6.66. Open DOCS.md in the ZIP for setup instructions. Each household connects its own provider and Google accounts."
+          fi

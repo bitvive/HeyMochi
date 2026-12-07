@@ -2,7 +2,19 @@
 
 Mochi is a little rice cake who keeps you company on an Echo Show 5. Say something and his eyes turn toward you. As Home Assistant thinks, answers or needs you to try again, his expression changes with the conversation.
 
-[Release v0.2.0](https://github.com/bitvive/HeyMochi-/releases/tag/v0.2.0) · [Catalog submission #26](https://github.com/HuskerMinion/techo5-addons/issues/26) · [Installation](#installation) · [Auf Deutsch](#auf-deutsch)
+[Release v0.2.0](https://github.com/bitvive/HeyMochi/releases/tag/v0.2.0) · [Catalog submission #26](https://github.com/HuskerMinion/techo5-addons/issues/26) · [Setup guide](mochi_setup/DOCS.md) · [Auf Deutsch](#auf-deutsch)
+
+## Set up your own Echo
+
+[![Setup starten · In progress](docs/media/setup-in-progress.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fbitvive%2FHeyMochi)
+
+**Hardware testing is limited to one privately used first-generation Echo Show 5** (2019, H23K37, `checkers`) with older stock firmware and TECHO5 v1.6.66. The original Fire OS build is unconfirmed. The public installer is a preview.
+
+1. Start with TECHO5 running on the Echo. Pair it with your Home Assistant through ESPHome. If discovery fails, enter the address and pairing key shown on the Echo into your own Home Assistant.
+2. Use **Setup starten** above. In the Home Assistant OS app store install and start **HeyMochi Setup**. It checks for a connected TECHO5 Show 5 before installing the room and automation blueprints. If several are paired, set the app's **satellite** option to the intended Assist satellite entity ID.
+3. In your own Home Assistant, open **/local/heymochi/setup.html**. Connect your own OpenAI or Anthropic account, optionally authorize Google Calendar or Tasks, and assign your voice assistant to the Echo. The guide also covers the TECHO5 browser, wake word and an end-to-end voice test.
+
+[Deutsche Schritt-für-Schritt-Anleitung](mochi_setup/DOCS.md) · [Portable setup ZIP and checksum](https://github.com/bitvive/HeyMochi/releases/tag/setup-v0.3.0) · [TECHO5 firmware project](https://github.com/HuskerMinion/techo5)
 
 ## On the Show 5
 
@@ -17,9 +29,9 @@ The voice add-on brings **46 animation frames** to the five stages of an Assist 
 | :---: | :---: | :---: | :---: | :---: |
 | ![Mochi listening](frames/listening_05.png) | ![Mochi thinking](frames/thinking_05.png) | ![Mochi replying](frames/replying_05.png) | ![Mochi at the end of a turn](frames/done_04.png) | ![Mochi when a turn fails](frames/failed_02.png) |
 
-## Installation
+## Native turn animations
 
-The initial target is the **first-generation Echo Show 5** (`checkers`) running TECHO5 v1.6.66. Installation becomes available after the TECHO5 maintainer reviews the add-on and publishes it in the signed catalog.
+The initial target is the **first-generation Echo Show 5** (`checkers`) running TECHO5 v1.6.66. Installation of this optional native turn style becomes available after the TECHO5 maintainer reviews the add-on and publishes it in the signed catalog.
 
 1. On the device’s setup page, open **System → Add-ons** and install **Mochi**.
 2. Select **Mochi** under **Turn screen**.
@@ -37,9 +49,11 @@ To reproduce the static ARMv7 binary with Go 1.27.4, run the following command a
 CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go build -mod=readonly -trimpath -buildvcs=false -ldflags="-s -w" -o techo5-turn-mochi-arm .
 ```
 
-The release workflow validates `addon.json` with TECHO5’s `mkcatalog` and runs the ARM binary through QEMU against TECHO5’s Show 5 simulator. All five phase images must render at 960 × 480 before publication. The release includes the binary, manifest, licenses and SHA-256 checksums. [Build and simulator results](https://github.com/bitvive/HeyMochi-/actions/runs/47829303479)
+The release workflow validates `addon.json` with TECHO5’s `mkcatalog` and runs the ARM binary through QEMU against TECHO5’s Show 5 simulator. All five phase images must render at 960 × 480 before publication. The release includes the binary, manifest, licenses and SHA-256 checksums. [Build and simulator results](https://github.com/bitvive/HeyMochi/actions/runs/47829303479)
 
 ## Auf Deutsch
+
+**Privat erprobt auf einem einzigen Echo Show 5 Gen 1 mit älterer Firmware und TECHO5 v1.6.66.** Der Setup-Button installiert das Repository in der eigenen Home-Assistant-Instanz. Die Einrichtung prüft den verbundenen Echo und führt zu den persönlichen KI- und Google-Zugängen. [Zur Anleitung](mochi_setup/DOCS.md)
 
 Mochi begleitet ein Sprachgespräch mit fünf Animationen. Seine Augen verraten, ob er zuhört, nachdenkt oder antwortet. Auch für den Abschluss und für eine fehlgeschlagene Anfrage hat er eine eigene Bewegung. Nach der Aufnahme in den signierten TECHO5-Katalog kannst du **Mochi** auf dem Echo Show 5 unter **System → Add-ons** installieren und unter **Turn screen** auswählen.
 
