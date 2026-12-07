@@ -1,27 +1,48 @@
-# HeyMochi!
+# ![HeyMochi! — a small rice cake in a snowy mountain teahouse](docs/media/hey-mochi-cover.webp)
 
-Mochi is a little rice cake with a different animation for each phase of a Home Assistant voice conversation on a TECHO5 Echo Show 5.
+Mochi is a little rice cake who keeps you company on an Echo Show 5. Say something and his eyes turn toward you. As Home Assistant thinks, answers or needs you to try again, his expression changes with the conversation.
 
-| Listening | Thinking | Replying | Done | Failed |
-| --- | --- | --- | --- | --- |
-| ![Listening](frames/listening_05.png) | ![Thinking](frames/thinking_05.png) | ![Replying](frames/replying_05.png) | ![Done](frames/done_04.png) | ![Failed](frames/failed_02.png) |
+[Release v0.2.0](https://github.com/bitvive/HeyMochi-/releases/tag/v0.2.0) · [Catalog submission #26](https://github.com/HuskerMinion/techo5-addons/issues/26) · [Installation](#installation) · [Auf Deutsch](#auf-deutsch)
 
-Mochi registers 46 embedded pictures with TECHO5 over the local add-on socket at startup. TECHO5 plays them beside the conversation text as each phase begins. The only capability is `turn.style`. The add-on opens no ports, reads no audio or transcripts, and makes no network requests. It keeps no settings or cache on disk.
+## On the Show 5
+
+| In the winter room | During a conversation |
+| --- | --- |
+| [![Mochi at a low tea table in his wooden winter room](docs/media/winterstube.webp)](docs/media/winterstube.webp) | [![TECHO5 showing Mochi beside the simulator's sample weather conversation](docs/media/listening-show5.png)](docs/media/listening-show5.png) |
+| The companion browser scene, captured during a tea break. | The listening animation in TECHO5’s Show 5 simulator, with sample dialogue. |
+
+The voice add-on brings **46 animation frames** to the five stages of an Assist turn. TECHO5 plays them alongside its captions. The winter room is a separate browser scene.
+
+| Listening | Thinking | Replying | Done | Try again |
+| :---: | :---: | :---: | :---: | :---: |
+| ![Mochi listening](frames/listening_05.png) | ![Mochi thinking](frames/thinking_05.png) | ![Mochi replying](frames/replying_05.png) | ![Mochi at the end of a turn](frames/done_04.png) | ![Mochi when a turn fails](frames/failed_02.png) |
 
 ## Installation
 
-Once Mochi appears in your device's signed catalog, open **System → Add-ons**, install **Mochi**, then choose **Mochi** under **Turn screen**. Start an Assist conversation on the Show to see it listen and reply. The initial target is the first-generation Echo Show 5 (`checkers`) with TECHO5 v1.6.66 and the Linux ARMv7 build.
+The initial target is the **first-generation Echo Show 5** (`checkers`) running TECHO5 v1.6.66. Installation becomes available after the TECHO5 maintainer reviews the add-on and publishes it in the signed catalog.
+
+1. On the device’s setup page, open **System → Add-ons** and install **Mochi**.
+2. Select **Mochi** under **Turn screen**.
+3. Start an Assist conversation on the Show. Mochi’s listening animation appears when the microphone opens.
+
+![Wordless three-panel manga of Mochi hearing a sound, thinking over tea and bouncing up](docs/media/tea-break.webp)
 
 ## Build and verification
 
-The Go toolchain builds the program and artwork into one static executable. To reproduce the v0.2.0 build with Go 1.27.4:
+Mochi sends its embedded images and animation pack over TECHO5’s local add-on socket at startup. The single capability, `turn.style`, lets TECHO5 draw the frames. Audio, transcripts and Home Assistant actions stay with the existing voice pipeline. The add-on opens no ports and writes no application state.
+
+To reproduce the static ARMv7 binary with Go 1.27.4, run the following command at the repository root.
 
 ```sh
 CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go build -mod=readonly -trimpath -buildvcs=false -ldflags="-s -w" -o techo5-turn-mochi-arm .
 ```
 
-The release workflow validates `addon.json` with TECHO5's `mkcatalog` and runs the ARM binary through QEMU against TECHO5's Show 5 simulator. All five phase images must render before it publishes the binary, manifest, licenses and SHA-256 checksums. [TECHO5 add-on catalog and review process](https://github.com/HuskerMinion/techo5-addons#for-authors-getting-an-add-on-listed)
+The release workflow validates `addon.json` with TECHO5’s `mkcatalog` and runs the ARM binary through QEMU against TECHO5’s Show 5 simulator. All five phase images must render at 960 × 480 before publication. The release includes the binary, manifest, licenses and SHA-256 checksums. [Build and simulator results](https://github.com/bitvive/HeyMochi-/actions/runs/47829303479)
+
+## Auf Deutsch
+
+Mochi begleitet ein Sprachgespräch mit fünf Animationen. Seine Augen verraten, ob er zuhört, nachdenkt oder antwortet. Auch für den Abschluss und für eine fehlgeschlagene Anfrage hat er eine eigene Bewegung. Nach der Aufnahme in den signierten TECHO5-Katalog kannst du **Mochi** auf dem Echo Show 5 unter **System → Add-ons** installieren und unter **Turn screen** auswählen.
 
 ## License
 
-The Mochi code and the 46 animation frames are distributed under the MIT license. The frames were composed from AI-assisted character artwork. Third-party notices are included for the Go runtime and TECHO5.
+The add-on code and its 46 animation frames are distributed under the MIT license. The frames use AI-assisted character artwork. The cover illustration and manga were created with ImageGen from the project’s own character and room references. The release includes the third-party notices for Go and TECHO5. [License](LICENSE)
