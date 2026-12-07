@@ -13,19 +13,19 @@
     c.beginPath(); c.moveTo(-5,-6); c.quadraticCurveTo(-3,-10,5,-6); c.quadraticCurveTo(5,0,0,11);
     c.quadraticCurveTo(-3,6,-5,-6); c.fill(); c.stroke(); leaf(c,0,-8); c.restore();
   }
-  function kitchen(c,p,img){
+  const pantry=new Image();
+  function fridge(c,p,img){
+    if(!pantry.src)pantry.src="assets/haus/kuehlschrank.webp";
     const open=section(p,.015,.11)*(1-section(p,.20,.28));
     if(open>.001 && img.complete && img.naturalWidth){
       c.save(); c.beginPath(); c.roundRect(217,202,97,117,6); c.clip();
-      const g=c.createLinearGradient(217,202,312,318); g.addColorStop(0,'#615f44'); g.addColorStop(.7,'#c7c1a0');
-      c.fillStyle=g; c.fillRect(216,201,101,120);
-      for(const row of [249,288]){
-        for(let i=0;i<3;i++){oval(c,251+i*18,row-5,7,5,i%2?'#99a65f':'#e7d4a2');leaf(c,252+i*18,row-11);}
-        c.fillStyle='#e7dcb6'; c.fillRect(225,row,83,3);
-      }
+      if(pantry.complete&&pantry.naturalWidth)c.drawImage(pantry,217,202,97,117);
+      else {c.fillStyle='#b9b29b';c.fillRect(217,202,97,117);}
       c.drawImage(img,216,201,101,120,216,201,101*(1-.91*open),120);
       c.restore();
     }
+  }
+  function kitchen(c,p){
     const take=section(p,.12,.19), carry=section(p,.26,.44);
     const x=296+51*take+195*carry,y=245-10*take-16*Math.sin(carry*Math.PI);
     if(p>.12 && p<.58)vegetable(c,x,y,-.6+carry*2.1);
@@ -41,7 +41,7 @@
       const xx=536+i*5+(697-536-i*5)*toss, yy=235-38*toss-57*Math.sin(Math.PI*toss);
       oval(c,xx,yy,4.7,3.8,i%2?'#e49550':'#84a465'); oval(c,xx-1,yy-1,2.1,1.3,'#e1c491');
     }
-    if(p>.79)stir(c,(p-.79)*4.76);
+    if(p>.78&&p<.90)stir(c,(p-.78)/.12);
   }
   function stir(c,p){
     const a=tau*p*2,x=697+13*Math.cos(a),y=195+2*Math.sin(a);
@@ -82,5 +82,5 @@
     c.save();c.globalAlpha=Math.sin(Math.PI*u);c.strokeStyle='#f7e9bc';c.lineWidth=1.6;
     c.beginPath();c.moveTo(x-16,y-7);c.lineTo(x,y);c.stroke();oval(c,x,y,2,2,'#fff5ce');c.restore();
   }
-  window.MochiDinge={kochen:kitchen,ruehren:stir,origami:plane,socken:socks,yuzu:fruit,sterne:star};
+  window.MochiDinge={fridge,kochen:kitchen,ruehren:stir,origami:plane,socken:socks,yuzu:fruit,sterne:star};
 })();

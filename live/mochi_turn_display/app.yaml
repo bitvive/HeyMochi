@@ -1,0 +1,19 @@
+name: Mochis Gesprächsanzeige
+version: "0.2.1"
+slug: mochi_turn_display
+description: Spielt Mochis Gesprächsphasen als verschlüsseltes TECHO5-Dashboard ab.
+arch: [amd64, aarch64]
+startup: application
+boot: auto
+init: false
+stdin: true
+ports:
+  9555/tcp: 9555
+  9556/tcp: 9556
+map:
+  - share:rw
+options:
+  display_key: ""
+schema:
+  display_key: password
+  return_webhook: password?

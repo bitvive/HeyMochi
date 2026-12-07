@@ -33,8 +33,8 @@
     schlafen:  { label:'Schlafen', group:'Alltag', duration:5.4, spot:[139,372] },
     baden:     { label:'Im Ofuro baden', group:'Alltag', duration:8, spot:[649,312] },
     strecken:  { label:'Sich strecken', group:'Alltag', duration:5, spot:[474,312] },
-    waesche:   { label:'Wäsche falten', group:'Alltag', duration:6, spot:[590,386] },
-    polieren:  { label:'Auto putzen', group:'Alltag', duration:7, spot:[453,371] },
+    waesche:   { label:'Wäsche falten', group:'Alltag', duration:6, spot:[548,386] },
+    polieren:  { label:'Auto putzen', group:'Alltag', duration:7, spot:[420,371] },
     kochen:    { label:'Gemüsesuppe kochen', group:'Alltag', duration:15, spot:[347,355] },
     ruehren:   { label:'Suppe umrühren', group:'Alltag', duration:5, spot:[636,354] },
     origami:   { label:'Papierflieger falten', group:'Alltag', duration:8, spot:[495,428] },
@@ -57,13 +57,22 @@
   const assets = {};
   const files = {body:'koerper',left:'auge-links',right:'auge-rechts',tea:'teeschale',
     book:'buch',cushion:'kissen',table:'teetisch'};
-  const ready = Promise.all(Object.entries(files).map(([name,file]) => new Promise((ok,fail) => {
-    const url='assets/haus/'+file+'.webp';
-    const img = new Image();
-    img.onload = () => { assets[name]=img; ok(); };
-    img.onerror = () => fail(new Error('Bild konnte nicht geladen werden: '+url));
-    img.src=url;
-  })));
+  async function loadImage(name) {
+    const url='assets/haus/'+files[name]+'.webp';
+    for(let attempt=0;attempt<3;attempt++){
+      if(attempt)await new Promise(resolve=>setTimeout(resolve,300*attempt));
+      const img=new Image();
+      const loaded=new Promise(resolve=>{
+        img.onload=()=>resolve(true);img.onerror=()=>resolve(false);
+      });
+      img.src=attempt?url+'?versuch='+attempt:url;
+      if(await loaded){assets[name]=img;return;}
+    }
+    throw new Error('Bild konnte nicht geladen werden: '+url);
+  }
+  const actorReady=Promise.all(['body','left','right'].map(loadImage));
+  const propsReady=Promise.allSettled(['tea','book','cushion','table'].map(loadImage));
+  const ready=Promise.all([actorReady,propsReady]);
   function pose(id, time) {
     const t=time%activities[id].duration, p=t/activities[id].duration;
     const a={dx:0, lift:0, stretch:1+.012*wave(p), angle:0, gazeX:0, gazeY:0,
@@ -116,9 +125,9 @@
         a.lift=12*fly; a.lids=blink(p,.45,.07); break;
       }
       case 'kochen': {
-        const path=keys(p,[[0,0],[.26,0],[.44,218],[.64,218],[.74,368],[.84,368],[1,0]]);
+        const path=keys(p,[[0,0],[.26,0],[.44,218],[.64,218],[.74,368],[.90,368],[1,0]]);
         a.dx=path; a.gazeX=p<.28?-8:8; a.gazeY=-4;
-        const leg=p<.26||p>.44&&p<.64||p>.74&&p<.84?0:Math.sin(path*Math.PI/74);
+        const leg=p<.26||p>.44&&p<.64||p>.74&&p<.90?0:Math.sin(path*Math.PI/74);
         a.lift=16*leg*leg; a.angle=3*leg; a.lids=blink(p,.56,.035); break;
       }
       case 'ruehren':
@@ -325,5 +334,5 @@
     if(id==='lesen')object(c,assets.book,12,10,124);
     if(id==='tee')teaTable(c,t);
   }
-  window.Mochi = {activities,ready,pose,hop,actor,restingProp,ease,clamp};
+  window.Mochi = {activities,ready,actorReady,pose,hop,actor,restingProp,ease,clamp};
 })();

@@ -17,10 +17,10 @@ def payload_files():
         "wake/hey_mochi.json", "wake/hey_mochi.tflite", "assets/haus/mochi.png",
     )]
     rooms = ("winterstube", "schlafzimmer", "kueche", "bad", "waschraum", "garage")
-    sprites = ("auge-links", "auge-rechts", "koerper", "buch", "kissen", "teetisch", "teeschale")
+    sprites = ("auge-links", "auge-rechts", "koerper", "buch", "kissen", "kuehlschrank", "teetisch", "teeschale")
     for image in (*rooms, *(r + "-klein" for r in rooms), *sprites):
         files.append(ROOM + "assets/haus/" + image + ".webp")
-    for cue in ("abhaken", "kalender", "notieren", "zuhoeren"):
+    for cue in ("abhaken", "kalender", "notieren", "zuhoeren", "schneidebrett", "wecklaut"):
         files.append(ROOM + "assets/toene/" + cue + ".wav")
     for name in ("winterstube", "zimmer_oeffnen", "aufgaben_und_kalender"):
         files.append(BLUEPRINT + name + ".yaml")
@@ -53,6 +53,27 @@ def build(out, refresh):
             raise ValueError(f"Review changes and regenerate {name} with --refresh")
     for name in ("device.py", "install.py", "payload.sha256", "DOCS.md"):
         content[name] = (APP / name).read_bytes()
+    live = REPO / "live"
+    for app in ("mochi_realtime", "mochi_turn_display"):
+        base = "live/addons/" + app + "/"
+        for name in ("app.yaml", "Dockerfile", "server.py", *(("motion.py", "speech_level.py") if app == "mochi_realtime" else ("house.py",))):
+            content[base + ("config.yaml" if name == "app.yaml" else name)] = (live / app / name).read_bytes()
+    base = "live/addons/mochi_turn_display/"
+    for source, dest, pattern in ((live / "mochi_turn_display/frames", "frames/", "*.jpg"),
+                                  (live / "mochi_turn_display/poses", "sprites/", "*.png"),
+                                  (REPO / "frames", "sprites/", "*.png")):
+        for image in sorted(source.glob(pattern)):
+            content[base + dest + image.name] = image.read_bytes()
+    for path in paths:
+        if path.startswith(ROOM) and not path.startswith((ROOM + "setup", ROOM + "wake/")):
+            content[base + "web/" + path[len(ROOM):]] = content["payload/" + path]
+    index = base + "web/index.html"
+    content[index] = content[index].replace(b"connect-src 'none'", b"connect-src 'self'").replace(
+        b"</head>", b'<script defer src="echo.js?v=0.3.1"></script></head>')
+    content[base + "web/echo.js"] = (live / "echo.js").read_bytes()
+    for name in ("nach_echtzeit.yaml", "himmel.yaml"):
+        content["live/blueprints/automation/heymochi/" + name] = (live / "blueprints" / name).read_bytes()
+    content["live/README.md"] = (live / "README.md").read_bytes()
     content["LICENSE"] = (REPO / "LICENSE").read_bytes()
     out.mkdir(parents=True, exist_ok=True)
     package = out / "HeyMochi-Setup.zip"

@@ -149,7 +149,7 @@ actions:
   - variables:
       browser_reply: {}
       card_url: >-
-        {{ room_url ~ '?display&start=' ~ scene ~ '&t=' ~ now().timestamp()
+        {{ room_url ~ ('&' if '?' in room_url else '?') ~ 'display&start=' ~ scene ~ '&t=' ~ now().timestamp()
            ~ '#text=' ~ (message[:100] | urlencode) }}
   - repeat:
       sequence:

@@ -7,7 +7,7 @@
   const buttons=new Map(), roomButtons=new Map();
   const state={id:'ruhen',room:'winterstube',x:405,y:428,t:0,clock:0,auto:true,paused:media.matches,
     trip:null,blend:null,hold:0};
-  const dayClock=new Intl.DateTimeFormat('sv-SE',{year:'numeric',month:'2-digit',
+  const dayClock=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin',year:'numeric',month:'2-digit',
     day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
   function localDay(){
     const [day,hm]=dayClock.format(new Date()).split(' '), [h,m]=hm.split(':').map(Number);
@@ -24,11 +24,12 @@
   prepareDay();
   let sceneTimer,demoTimer,speech,playing,sound=true;
   try {sound=localStorage.getItem('mochi-ton')!=='aus';} catch {}
-  const cues={zuhoeren:'zuhoeren',notieren:'notieren',abhaken:'abhaken',erledigt:'abhaken',kalender:'kalender'};
+  const cues={zuhoeren:'zuhoeren',notieren:'notieren',abhaken:'abhaken',erledigt:'abhaken',kalender:'kalender',
+    wecklaut:'wecklaut',schneidebrett:'schneidebrett'};
   function stopSound(){if(playing){playing.pause();playing=null;}}
-  function playCue(id){
+  function playCue(id,volume=1){
     stopSound(); if(!sound||!cues[id])return;
-    playing=new Audio('assets/toene/'+cues[id]+'.wav'); playing.play().catch(()=>{});
+    playing=new Audio('assets/toene/'+cues[id]+'.wav'); playing.volume=volume;playing.play().catch(()=>{});
   }
   function stopSpeech(){
     if(!speech)return;
@@ -53,6 +54,8 @@
     const home=room==='winterstube',tub=id==='baden'||id==='yuzu', s=depth(pos.y);
     window.MochiHimmel.paint(ctx,room,ambientTime);
     if(room==='bad')H.bath(ctx,ambientTime);
+    const p=(t%M.activities[id].duration)/M.activities[id].duration;
+    if(id==='kochen')window.MochiDinge.fridge(ctx,p,background);
     if(id==='licht'){
       ctx.fillStyle='rgba(23,28,58,'+(.34*(1-pose.signal))+')';ctx.fillRect(0,0,960,480);
       const glow=ctx.createRadialGradient(922,196,3,922,196,115);
@@ -68,7 +71,6 @@
     }
     ctx.translate(pos.x,pos.y);ctx.scale(s,s);M.actor(ctx,id,t,{...move,onFuton:room==='schlafzimmer'},pose);ctx.restore();
     if(home)for(const prop of furniture)if(prop!==id&&M.activities[prop].spot[1]>pos.y)drawProp(ctx,prop,ambientTime);
-    const p=(t%M.activities[id].duration)/M.activities[id].duration;
     if(tub)H.ripples(ctx,t);
     if(id==='waesche')H.laundry(ctx,p);
     if(id==='polieren')H.polish(ctx,p);
@@ -90,7 +92,7 @@
     }
     return a;
   }
-  let loaded=false, raf=0, timer=0, lastTime=null, hideTimeout;
+  let loaded=false, raf=0, timer=0, lastTime=null, nextPaint=0, hideTimeout;
   function paint(){
     if(!loaded)return;
     c.clearRect(0,0,960,480);const v=current();
@@ -98,18 +100,20 @@
   }
   function syncFrames(){
     if(!loaded||document.hidden||state.paused){
-      cancelAnimationFrame(raf);clearTimeout(timer);raf=timer=0;lastTime=null;return;
+      cancelAnimationFrame(raf);clearTimeout(timer);raf=timer=0;lastTime=null;nextPaint=0;return;
     }
     if(!raf&&!timer)raf=requestAnimationFrame(tick);
   }
   function tick(now){
     raf=0;if(state.paused||document.hidden){lastTime=null;return;}
+    if(now<nextPaint-.8){raf=requestAnimationFrame(tick);return;}
     const dt=lastTime===null?0:Math.min((now-lastTime)/1000,.18);lastTime=now;
     advance(dt);paint();
     // Schedule just one outstanding paint. Sleeping eyes only need eight frames a second.
     if(!raf&&!timer&&!state.paused){
       const interval=sleeping()&&!state.trip?125:1000/30;
-      timer=setTimeout(()=>{timer=0;syncFrames();},Math.max(0,interval-8-(performance.now()-now)));
+      nextPaint=(now-nextPaint<interval?nextPaint:now)+interval;
+      timer=setTimeout(()=>{timer=0;syncFrames();},Math.max(0,nextPaint-performance.now()));
     }
   }
   function status(){
@@ -130,6 +134,8 @@
   function snapshot(){
     const v=current(), a=visiblePose(v);
     return {room:state.room,id:state.id,x:Math.round(v.x+a.dx*depth(v.y)),y:Math.round(v.y),
+      basisX:state.trip?.tx??state.x,basisY:state.trip?.ty??state.y,
+      sekunden:state.t%M.activities[state.id].duration,
       automatisch:state.auto,pausiert:state.paused,unterwegs:!!state.trip,schlafBis:state.id==='mittagsschlaf'?nap.until:0};
   }
   function publish(){window.dispatchEvent(new CustomEvent('mochi-szene',{detail:snapshot()}));}
@@ -141,7 +147,7 @@
     if(room==='schlafzimmer'&&id==='schlafen')return [474,312];
     return M.activities[id].spot;
   }
-  function start(id,{auto=false,target=null,quiet=false,instant=false,room=null,keepVoice=false}={}){
+  function start(id,{auto=false,target=null,quiet=false,instant=false,room=null,keepVoice=false,fortsetzen=null}={}){
     if(!Object.hasOwn(M.activities,id)||room&&!Object.hasOwn(rooms,room))return false;
     stopSequence(keepVoice);if(!keepVoice)voice=null;afterWake=null;
     if(state.id==='mittagsschlaf'&&id!=='mittagsschlaf'&&nap.until){nap.until=0;save('mittag',nap);}
@@ -160,9 +166,10 @@
     const spot=target||spotFor(id,dest)||[state.x,state.y];
     const distance=Math.hypot(spot[0]-state.x,spot[1]-state.y), duration=M.activities[id].duration;
     state.hold=duration*(1+Math.floor(Math.random()*3));
-    if(instant||media.matches||distance<=9){
+    if(instant||media.matches||distance<=9||fortsetzen!==null){
       [state.x,state.y]=spot;
-      if(media.matches)state.t=duration*.55;
+      if(Number.isFinite(fortsetzen))state.t=M.clamp(fortsetzen,0,duration-.001);
+      else if(media.matches)state.t=duration*.55;
     }else{
       const count=Math.ceil(distance/106);
       state.trip={x:state.x,y:state.y,tx:spot[0],ty:spot[1],count,height:Math.min(52,17+distance/count*.29),elapsed:0,duration:count*.47};
@@ -189,10 +196,11 @@
     else if(nap.until>Date.now())start('mittagsschlaf',{room:'schlafzimmer',auto:true,instant});
     else start(media.matches?'ruhen':'huepfen',{auto:true,room:'winterstube',instant});
   }
-  function wake(next){
+  function wake(next,audible=false){
     const auto=state.auto;
     if(today.night)nightGrace=Date.now()+45000;
     start('aufwachen',{auto,quiet:true,instant:media.matches});
+    if(audible)playCue('wecklaut',.38);
     afterWake=next||(()=>auto?nextDaily():start('strecken',{room:'schlafzimmer'}));
     if(media.matches){sceneTimer=setTimeout(finishWake,900);}
   }
@@ -206,7 +214,8 @@
       else if(state.auto&&!voice&&!state.paused&&!sleeping()&&!nap.taken&&today.minutes>=nap.at&&today.minutes<900)nextDaily();
       status();if(state.paused)paint();
     }
-    if(state.id==='mittagsschlaf'&&Date.now()>=nap.until)wake();
+    if(state.id==='mittagsschlaf'&&Date.now()>=nap.until)
+      start('strecken',{auto:state.auto,room:'schlafzimmer',quiet:true});
   }
   function advance(dt){
     state.clock+=dt;
@@ -216,6 +225,7 @@
       if(q.elapsed>=q.duration){state.x=q.tx;state.y=q.ty;state.t=q.elapsed-q.duration;state.trip=null;status();publish();}
     }else{
       state.t+=dt;
+      if(state.id==='kochen'&&state.t-dt<6.85&&state.t>=6.85&&!today.night)playCue('schneidebrett',.42);
       if(afterWake&&state.t>=M.activities.aufwachen.duration){finishWake();return;}
       if(state.auto&&!voice&&!sleeping()&&state.t>=state.hold)nextDaily();
       else if(state.auto&&state.id==='schlafen'&&!today.night&&state.t>=state.hold)nextDaily();
@@ -227,11 +237,12 @@
       if(!voice)return;
       const back=voice;voice=null;
       if(back.asleep){if(back.auto)nextDaily();else start('strecken',{room:'schlafzimmer'});}
-      else start(back.id,{auto:back.auto,room:back.room,target:back.target,quiet:true});
+      else start(back.id,{auto:back.auto,room:back.room,target:back.target,quiet:true,fortsetzen:back.elapsed});
       return;
     }
     if(!ids[phase]||voice?.phase===phase)return;
     const back=voice||{id:state.id,room:state.room,auto:state.auto,asleep:sleeping(),
+      elapsed:state.trip?null:state.t%M.activities[state.id].duration,
       target:state.trip?[state.trip.tx,state.trip.ty]:[state.x,state.y]};
     const speak=()=>{
       voice=back;back.phase=phase;
@@ -263,7 +274,7 @@
     const b=document.createElement('button');b.type='button';
     const img=document.createElement('img');img.src='assets/haus/'+room+'-klein.webp';img.alt='';img.width=200;img.height=100;
     const label=document.createElement('span');label.textContent=info.label;b.append(img,label);
-    b.addEventListener('click',()=>{start(info.entry,{room});reveal();});
+    b.addEventListener('click',()=>{start(info.entry,{room,auto:state.auto});reveal();});
     el('rooms').append(b);roomButtons.set(room,b);
   }
   for(const [id,a] of Object.entries(M.activities)){
@@ -282,7 +293,7 @@
   });
   soundStatus();
   function pause(){stopSequence();state.paused=!state.paused;if(!state.paused&&afterWake&&media.matches)finishWake();status();paint();syncFrames();}
-  el('pause').addEventListener('click',pause);el('wake').addEventListener('click',()=>wake());
+  el('pause').addEventListener('click',pause);el('wake').addEventListener('click',()=>wake(null,true));
   el('auto').addEventListener('click',()=>{if(state.auto){state.auto=false;status();publish();}else resumeRoutine();});
   function reveal(){
     if(!document.body.classList.contains('immersive'))return;
@@ -297,7 +308,7 @@
   canvas.addEventListener('pointermove',reveal);
   canvas.addEventListener('pointerdown',e=>{
     reveal();const box=canvas.getBoundingClientRect(),x=(e.clientX-box.left)*960/box.width,y=(e.clientY-box.top)*480/box.height;
-    if(sleeping()&&Math.abs(x-state.x)<100&&y>=state.y-159&&y<=state.y+16){wake();return;}
+    if(sleeping()&&Math.abs(x-state.x)<100&&y>=state.y-159&&y<=state.y+16){wake(null,true);return;}
     const room=rooms[state.room],hit=room.stations.find(([,cx,cy,rx,ry,shape])=>shape==='rect'?
       Math.abs(x-cx)<=rx&&Math.abs(y-cy)<=ry:Math.hypot((x-cx)/rx,(y-cy)/ry)<=1);
     if(hit)start(hit[0],{auto:state.auto});
@@ -307,13 +318,18 @@
     const v=current(),dx={ArrowLeft:-90,ArrowRight:90}[e.key]||0,dy={ArrowUp:-42,ArrowDown:42}[e.key]||0;
     if(dx||dy){e.preventDefault();start('ruhen',{target:[M.clamp(v.x+dx,108,850),M.clamp(v.y+dy,rooms[state.room].floor,455)]});}
     if(e.code==='Space'){e.preventDefault();pause();}
-    if(e.key==='Enter'){if(sleeping())wake();else reveal();}
+    if(e.key==='Enter'){if(sleeping())wake(null,true);else reveal();}
   });
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('immersive'))display(false);});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkTime();paint();}syncFrames();});
   media.addEventListener('change',()=>{state.paused=media.matches;if(state.paused&&state.trip){state.x=state.trip.tx;state.y=state.trip.ty;state.trip=null;}
     state.blend=null;status();paint();syncFrames();});
-  background.addEventListener('load',()=>{frame.classList.remove('arriving');paint();});
+  background.addEventListener('load',()=>{
+    frame.classList.remove('arriving');
+    if(loaded&&!media.matches&&!state.paused)background.animate(
+      [{opacity:.65,transform:'scale(1.012)'},{opacity:1,transform:'scale(1)'}],{duration:280,easing:'ease-out'});
+    paint();
+  });
   background.addEventListener('error',()=>{frame.classList.remove('arriving');el('status').textContent='Zimmerbild konnte nicht geladen werden.';});
   if(query.has('display'))display(true);
   const initial=query.get('start');
@@ -326,10 +342,12 @@
     }
   }else resumeRoutine(true);
   setInterval(checkTime,1000);
-  window.MochiZimmer={spiele:start,zeichne:drawRoom,status:snapshot,gespraech:voicePhase,wecken:()=>wake(),
+  window.MochiZimmer={spiele:start,zeichne:drawRoom,status:snapshot,gespraech:voicePhase,wecken:()=>wake(null,true),
     nachWeckruf:auto=>{nap.until=0;save('mittag',nap);nightGrace=Date.now()+45000;
       start('aufwachen',{auto,room:'schlafzimmer',target:[474,312],instant:true});
       afterWake=()=>start('strecken',{auto,room:'schlafzimmer'});if(media.matches)sceneTimer=setTimeout(finishWake,900);},
     wetter:data=>{window.MochiHimmel.update(data);status();paint();}};
-  status();M.ready.then(()=>{loaded=true;paint();status();syncFrames();publish();}).catch(e=>{el('status').textContent=e.message;});
+  status();
+  M.actorReady.then(()=>{loaded=true;paint();status();syncFrames();publish();}).catch(e=>{caption(e.message);el('status').textContent=e.message;});
+  M.ready.then(()=>{if(state.paused)paint();}).catch(()=>{});
 })();

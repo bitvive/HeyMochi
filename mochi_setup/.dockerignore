@@ -19,6 +19,7 @@
 !payload/www/heymochi/assets/haus/koerper.webp
 !payload/www/heymochi/assets/haus/kueche-klein.webp
 !payload/www/heymochi/assets/haus/kueche.webp
+!payload/www/heymochi/assets/haus/kuehlschrank.webp
 !payload/www/heymochi/assets/haus/mochi.png
 !payload/www/heymochi/assets/haus/schlafzimmer-klein.webp
 !payload/www/heymochi/assets/haus/schlafzimmer.webp
@@ -31,6 +32,8 @@
 !payload/www/heymochi/assets/toene/abhaken.wav
 !payload/www/heymochi/assets/toene/kalender.wav
 !payload/www/heymochi/assets/toene/notieren.wav
+!payload/www/heymochi/assets/toene/schneidebrett.wav
+!payload/www/heymochi/assets/toene/wecklaut.wav
 !payload/www/heymochi/assets/toene/zuhoeren.wav
 !payload/www/heymochi/gegenstaende.js
 !payload/www/heymochi/haus.js

@@ -13,7 +13,7 @@
     bad: {
       label:'Badezimmer', alt:'Ofuro aus hellem Zedernholz mit warmem Wasser, Holzeimer und Schneefenster',
       hint:'Tippe auf die Holzwanne, damit Mochi ins warme Wasser hüpft.', entry:'baden',
-      actions:['baden','yuzu','ruhen'], floor:378, stations:[['baden',683,293,225,69]]
+      actions:['baden','yuzu','ruhen'], window:[377,68,368,113], floor:378, stations:[['baden',683,293,225,69]]
     },
     schlafzimmer: {
       label:'Schlafzimmer', alt:'Futon mit indigoblauer Steppdecke auf Tatami unter einem Holzdach',
@@ -24,7 +24,7 @@
     waschraum: {
       label:'Waschraum', alt:'Wäschekorb und cremefarbene Waschmaschine neben einem steinernen Waschbecken',
       hint:'Tippe auf Wäschekorb oder Waschmaschine, damit Mochi sein Tuch faltet.', entry:'waesche',
-      actions:['waesche','socken','ruhen'], floor:375,
+      actions:['waesche','socken','ruhen'], window:[299,68,339,54], floor:375,
       stations:[['waesche',698,326,59,48],['waesche',806,263,78,87,'rect']]
     },
     kueche: {
@@ -36,7 +36,8 @@
     garage: {
       label:'Garage', alt:'Mintgrüner kleiner Kei-Wagen in einer Holzgarage mit Blick ins verschneite Tal',
       hint:'Tippe auf das kleine Auto. Mochi poliert den Scheinwerfer, bis er glänzt.', entry:'polieren',
-      actions:['polieren','ruhen'], window:[58,73,137,62,199,60,199,131,29,148,29,93], floor:379, stations:[['polieren',685,264,191,119]]
+      actions:['polieren','ruhen'], window:[38,63,367,118,367,294,104,311,104,254,38,254], floor:379,
+      stations:[['polieren',685,264,191,119]]
     }
   };
 

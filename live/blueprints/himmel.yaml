@@ -1,0 +1,32 @@
+blueprint:
+  name: Mochis Himmel
+  description: Sendet den Sonnenstand des Zuhauses und das Wetter an Mochis Gesprächsanzeige.
+  domain: automation
+  input:
+    wetter:
+      name: Wetter am Wohnort
+      selector:
+        entity:
+          filter:
+            - domain: weather
+variables:
+  wetter: !input wetter
+triggers:
+  - trigger: time_pattern
+    minutes: "/5"
+  - trigger: state
+    entity_id: !input wetter
+    to: null
+  - trigger: homeassistant
+    event: start
+actions:
+  - action: hassio.app_stdin
+    data:
+      app: local_mochi_turn_display
+      input:
+        kind: himmel
+        weather: "{{ states(wetter) }}"
+        elevation: "{{ state_attr('sun.sun', 'elevation') | float(none) }}"
+        azimuth: "{{ state_attr('sun.sun', 'azimuth') | float(none) }}"
+        rising: "{{ state_attr('sun.sun', 'rising') == true }}"
+mode: restart

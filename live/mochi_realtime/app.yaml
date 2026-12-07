@@ -1,0 +1,24 @@
+name: Mochis Echtzeitstimme
+version: "0.2.1"
+slug: mochi_realtime
+description: Vermittelt den privaten Audio-WebSocket des Echo an OpenAI Realtime.
+arch: [amd64, aarch64]
+startup: application
+boot: auto
+init: false
+map:
+  - share:rw
+ports:
+  9565/tcp: 9565
+options:
+  openai_key: ""
+  echo_token: ""
+  device_instructions: ""
+  home_token: ""
+  server_ip: ""
+schema:
+  openai_key: password
+  echo_token: password
+  device_instructions: str?
+  home_token: password?
+  server_ip: str

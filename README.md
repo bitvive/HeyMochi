@@ -14,7 +14,7 @@ Mochi is a little rice cake who keeps you company on an Echo Show 5. Say somethi
 2. Use **Setup starten** above. In the Home Assistant OS app store install and start **HeyMochi Setup**. It checks for a connected TECHO5 Show 5 before installing the room and automation blueprints. If several are paired, set the app's **satellite** option to the intended Assist satellite entity ID.
 3. In your own Home Assistant, open **/local/heymochi/setup.html**. Connect your own OpenAI or Anthropic account, optionally authorize Google Calendar or Tasks, and assign your voice assistant to the Echo. The guide also covers the TECHO5 browser, wake word and an end-to-end voice test.
 
-[Deutsche Schritt-für-Schritt-Anleitung](mochi_setup/DOCS.md) · [Portable setup ZIP and checksum](https://github.com/bitvive/HeyMochi/releases/tag/setup-v0.3.0) · [TECHO5 firmware project](https://github.com/HuskerMinion/techo5)
+[Deutsche Schritt-für-Schritt-Anleitung](mochi_setup/DOCS.md) · [Portable setup ZIP and checksum](https://github.com/bitvive/HeyMochi/releases/tag/setup-v0.3.1) · [TECHO5 firmware project](https://github.com/HuskerMinion/techo5)
 
 ## Room views
 
@@ -59,6 +59,10 @@ The voice add-on brings **46 animation frames** to the five stages of an Assist 
 | Listening | Thinking | Replying | Done | Try again |
 | :---: | :---: | :---: | :---: | :---: |
 | ![Mochi listening](frames/listening_05.png) | ![Mochi thinking](frames/thinking_05.png) | ![Mochi replying](frames/replying_05.png) | ![Mochi at the end of a turn](frames/done_04.png) | ![Mochi when a turn fails](frames/failed_02.png) |
+
+## Live room on the Echo Show 5
+
+The portable release includes optional local Home Assistant apps for room-aware Realtime conversations, weather and daylight. On a physical Show 5, Mochi described the car he was polishing, woke to an audible “Hey Mochi” on the futon and resumed his routine after both conversations. [Live setup and device test](live/README.md)
 
 ## Native turn animations
 

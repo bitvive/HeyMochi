@@ -1,10 +1,13 @@
-// The offline scene follows the clock on the display.
+// Home Assistant supplies the actual home's sun and weather. Offline, the reference city is Berlin.
 (() => {
   'use strict';
   const rooms=window.MochiHaus.rooms;
-  rooms.bad.window=[377,68,368,113];
-  rooms.waschraum.window=[299,68,339,54];
-  rooms.garage.window=[38,63,367,118,367,294,104,311,104,254,38,254];
+  const sunlight=document.createElement('canvas');
+  sunlight.width=sunlight.height=64;
+  const light=sunlight.getContext('2d'),glow=light.createRadialGradient(32,32,4,32,32,32);
+  glow.addColorStop(0,'rgba(255,230,174,.77)');glow.addColorStop(1,'rgba(255,218,156,0)');
+  light.fillStyle=glow;light.fillRect(0,0,64,64);light.fillStyle='#ffedbb';
+  light.beginPath();light.arc(32,32,8,0,Math.PI*2);light.fill();
   const windows={};
   for(const [id,room] of Object.entries(rooms)){
     const a=room.window, path=new Path2D();
@@ -19,8 +22,15 @@
     'windy-variant':'sturm',lightning:'sturm','lightning-rainy':'sturm',exceptional:'sturm'};
   let live={}, minute=-1, sky;
   function solar(date){
-    const hour=date.getHours()+date.getMinutes()/60;
-    return {elevation:40*Math.sin((hour-6)*Math.PI/12),rising:hour<12};
+    const rad=Math.PI/180, utc=date.getUTCHours()+date.getUTCMinutes()/60;
+    const days=(Date.UTC(date.getUTCFullYear(),date.getUTCMonth(),date.getUTCDate())-Date.UTC(date.getUTCFullYear(),0,1))/86400000;
+    const gamma=2*Math.PI/365*(days+(utc-12)/24);
+    const equation=229.18*(.000075+.001868*Math.cos(gamma)-.032077*Math.sin(gamma)-.014615*Math.cos(2*gamma)-.040849*Math.sin(2*gamma));
+    const decl=.006918-.399912*Math.cos(gamma)+.070257*Math.sin(gamma)-.006758*Math.cos(2*gamma)+.000907*Math.sin(2*gamma)-.002697*Math.cos(3*gamma)+.00148*Math.sin(3*gamma);
+    const angle=(utc*15+13.405+equation/4-180)*rad, lat=52.52*rad;
+    return {elevation:Math.asin(Math.sin(lat)*Math.sin(decl)+Math.cos(lat)*Math.cos(decl)*Math.cos(angle))/rad,
+      azimuth:(Math.atan2(Math.sin(angle),Math.cos(angle)*Math.sin(lat)-Math.tan(decl)*Math.cos(lat))/rad+180)%360,
+      rising:Math.sin(angle)<0};
   }
   function update(data={}){live=data;minute=-1;}
   function current(){
@@ -33,9 +43,12 @@
     const offline=['klar','schnee','wolken','schnee','klar','sturm'][Math.floor((hash-Math.floor(hash))*6)];
     const weather=fresh&&Object.hasOwn(kinds,live.weather)?kinds[live.weather]:null;
     const e=sun.elevation, day=window.Mochi.ease((e+7)/18);
-    sky={day,twilight:Math.max(0,1-Math.abs(e-1)/10),rising:sun.rising,kind:weather||offline,
+    sky={day,elevation:e,azimuth:Number.isFinite(sun.azimuth)?sun.azimuth:solar(new Date(now)).azimuth,
+      twilight:Math.max(0,1-Math.abs(e-1)/10),rising:sun.rising,kind:weather||offline,
+      gustsOnly:weather==='sturm'&&['windy','windy-variant','lightning','exceptional'].includes(live.weather),
+      stormRain:weather==='sturm'&&live.weather==='lightning-rainy',
       label:(e < -7?'Nacht':e<5?(sun.rising?'Morgendämmerung':'Abenddämmerung'):'Tag')+' · '+labels[weather||offline],
-      source:(localSun?'Sonnenstand von Home Assistant':'Simulierter Tageslauf')+' · '+(weather?'Wetter von Home Assistant':'Simuliertes Winterwetter')};
+      source:(localSun?'Sonnenstand von Home Assistant':'Sonnenstand für Berlin')+' · '+(weather?'Wetter von Home Assistant':'Simuliertes Winterwetter')};
     return sky;
   }
   function paint(c,room,t){
@@ -43,12 +56,19 @@
     const [x,y,w,h]=win.length===4?win:[36,60,336,252];
     c.save(); c.clip(windows[room]);
     c.fillStyle='rgba(233,225,182,'+(.25*v.day)+')'; c.fillRect(x,y,w,h);
+    if(v.elevation>-3&&['klar','schnee'].includes(v.kind)){
+      const climb=Math.min(1,Math.max(0,v.elevation/50));
+      const sx=x+w*(.08+.84*window.Mochi.clamp((v.azimuth-60)/240));
+      const sy=y+h*(.62-.58*climb),radius=Math.max(2,Math.min(w,h)*.039);
+      c.save();c.globalAlpha=window.Mochi.ease((v.elevation+3)/6)*(v.kind==='klar'?.86:.40);
+      c.drawImage(sunlight,sx-radius*4,sy-radius*4,radius*8,radius*8);c.restore();
+    }
     if(v.twilight>.02){
       const g=c.createLinearGradient(0,y,0,y+h);
       g.addColorStop(0,'rgba(250,173,140,0)'); g.addColorStop(1,'rgba(255,176,112,'+(.60*v.twilight)+')');
       c.fillStyle=g; c.fillRect(x,y,w,h);
     }
-    const storm=v.kind==='sturm',rain=v.kind==='regen';
+    const storm=v.kind==='sturm',rain=v.kind==='regen'||v.stormRain;
     if(storm||v.kind==='wolken'||v.kind==='nebel'){
       c.fillStyle=v.kind==='nebel'?'rgba(208,219,218,.36)':'rgba(51,66,91,'+(storm?.32:.17)+')';
       c.fillRect(x,y,w,h);
@@ -60,10 +80,12 @@
       for(let i=0;i<count;i++){
         const f=flakes[i], fx=x+(f.x/389*w+t*f.s*(storm?3:rain?.8:.26)+3*Math.sin(t+i)+w)%w;
         const fy=y+(f.y/163*h+t*f.s*(storm?2.3:rain?4:1))%h;
-        if(rain){c.moveTo(fx,fy);c.lineTo(fx-2,fy+5);}
+        if(v.gustsOnly){c.moveTo(fx,fy);c.quadraticCurveTo(fx+7,fy-3,fx+14,fy-2);}
+        else if(rain){c.moveTo(fx,fy);c.lineTo(fx-2,fy+5);}
         else {c.moveTo(fx+f.r,fy);c.arc(fx,fy,f.r,0,Math.PI*2);}
       }
-      if(rain)c.stroke();else c.fill();
+      if(v.gustsOnly){c.globalAlpha=.38;c.stroke();}
+      else if(rain)c.stroke();else c.fill();
     }
     c.restore();
     c.fillStyle='rgba(25,32,63,'+(.22*(1-v.day))+')'; c.fillRect(0,0,960,480);

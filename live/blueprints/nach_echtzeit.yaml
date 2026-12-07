@@ -1,0 +1,54 @@
+blueprint:
+  name: Nach GPT Live in Mochis Haus zurückkehren
+  description: Öffnet das Haus wieder, wenn der Browser zu Beginn dieses Gesprächs den Bildschirm freigegeben hat.
+  domain: automation
+  input:
+    webhook:
+      name: Lokale Webhook-ID aus Mochis Gesprächsanzeige
+      selector:
+        text: {}
+    browser_showing:
+      name: Browser Showing des Echo
+      selector:
+        entity:
+          filter:
+            - domain: binary_sensor
+    addon_action:
+      name: Browser-Aktion des Echo
+      selector:
+        text: {}
+mode: restart
+triggers:
+  - trigger: webhook
+    webhook_id: !input webhook
+    allowed_methods: [POST]
+    local_only: true
+variables:
+  browser: !input browser_showing
+  addon_action: !input addon_action
+conditions:
+  - condition: template
+    value_template: >-
+      {{ is_state(browser, 'off') and trigger.json is defined
+         and trigger.json.turn is defined
+         and (as_timestamp(states[browser].last_changed) - trigger.json.turn | float(0) / 1000) | abs < 8 }}
+actions:
+  - delay: "00:00:02"
+  - repeat:
+      count: 4
+      sequence:
+        - condition: state
+          entity_id: !input browser_showing
+          state: "off"
+        - action: "{{ addon_action }}"
+          continue_on_error: true
+          data:
+            addon: techo5-browser
+            command: open
+            args: '{"page":"Mochi"}'
+        - wait_template: "{{ is_state(browser, 'on') }}"
+          timeout: "00:00:03"
+          continue_on_timeout: true
+        - if: "{{ is_state(browser, 'on') }}"
+          then:
+            - stop: Das Haus ist wieder geöffnet.
