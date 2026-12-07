@@ -1,0 +1,10 @@
+{
+  "id": "techo5-turn-mochi",
+  "version": "0.2.0",
+  "command": ["techo5-turn-mochi"],
+  "ports": [],
+  "root": false,
+  "memory_mb": 24,
+  "api": 1,
+  "capabilities": ["turn.style"]
+}

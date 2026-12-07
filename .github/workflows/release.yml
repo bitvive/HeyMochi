@@ -1,0 +1,67 @@
+name: Verify and release Mochi
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: mochi-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      attestations: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.4'
+      - name: Check out TECHO5 v1.6.66 for the device checks
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: HuskerMinion/techo5
+          ref: 79f53dfb3bf73c7f2ae954652bb2379cae04e037
+          path: upstream
+          persist-credentials: false
+      - name: Build the ARMv7 release
+        run: |
+          mkdir dist
+          go mod verify
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go build -mod=readonly -trimpath -buildvcs=false -ldflags="-s -w" -o dist/techo5-turn-mochi-arm .
+          cp addon.json LICENSE LICENSE-Go.txt LICENSE-TECHO5.txt LICENSE-echod.txt dist/
+          (cd dist && sha256sum LICENSE* addon.json techo5-turn-mochi-arm > SHA256SUMS)
+      - name: Check the release manifest and build the simulator
+        working-directory: upstream/echod
+        run: |
+          CGO_ENABLED=0 go run ./cmd/mkcatalog -manifest "$GITHUB_WORKSPACE/dist/addon.json"
+          CGO_ENABLED=0 go build -o "$RUNNER_TEMP/techo5-addon-fake" ./cmd/techo5-addon-fake
+      - name: Render all five phases with the release binary
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get -y install --no-install-recommends qemu-user
+          python3 scripts/check-turns.py "$RUNNER_TEMP/techo5-addon-fake" dist
+      - name: Attest the release files
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: dist/SHA256SUMS
+          create-storage-record: false
+      - name: Publish this version once
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(jq -er .version dist/addon.json)"
+          tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')
+          if grep -Fqx "$tag" <<< "$tags"; then
+            echo "$tag already has a release."
+            exit 0
+          fi
+          gh release create "$tag" dist/* --target "$GITHUB_SHA" --title "Mochi $tag" \
+            --notes "ARMv7 turn style for the first-generation Echo Show 5. Verified with the TECHO5 Show 5 simulator. Device installation requires listing in the signed TECHO5 catalog."
