@@ -49,6 +49,20 @@ def check(archive):
         web = kit / "payload/www/heymochi"
         for page in ("index.html", "setup.html"):
             LocalAssets(web).feed((web / page).read_text())
+        live = kit / "live/addons/mochi_turn_display"
+        live_html = (live / "web/index.html").read_text()
+        LocalAssets(live / "web").feed(live_html)
+        assert "connect-src 'self'" in live_html
+        for path in ("web/assets/haus/kuehlschrank.webp", "frames/room.jpg",
+                     "sprites/pose-mittagsschlaf.png", "sprites/wake_00.png"):
+            assert (live / path).is_file(), path
+        for name in ("mochi_turn_display", "mochi_realtime"):
+            app = kit / "live/addons" / name
+            assert (app / "config.yaml").is_file()
+            for line in (app / "Dockerfile").read_text().splitlines():
+                if line.startswith("COPY "):
+                    for source in line.split()[1:-1]:
+                        assert (app / source).exists(), source
         config = root / "ha"
         config.mkdir()
         (config / "configuration.yaml").write_text("default_config:\n")
