@@ -2,7 +2,7 @@
 
 Mochi is a little rice cake who keeps you company on an Echo Show 5. Say something and his eyes turn toward you. As Home Assistant thinks, answers or needs you to try again, his expression changes with the conversation.
 
-[Release v0.2.0](https://github.com/bitvive/HeyMochi/releases/tag/v0.2.0) · [Catalog submission #26](https://github.com/HuskerMinion/techo5-addons/issues/26) · [Teaser & Trailer](#winterküche) · [Setup guide](mochi_setup/DOCS.md) · [Auf Deutsch](#auf-deutsch)
+[Release v0.2.0](https://github.com/bitvive/HeyMochi/releases/tag/v0.2.0) · [Catalog submission #26](https://github.com/HuskerMinion/techo5-addons/issues/26) · [Room views](#room-views) · [Teaser & Trailer](#winterküche) · [Setup guide](mochi_setup/DOCS.md) · [Auf Deutsch](#auf-deutsch)
 
 ## Set up your own Echo
 
@@ -15,6 +15,22 @@ Mochi is a little rice cake who keeps you company on an Echo Show 5. Say somethi
 3. In your own Home Assistant, open **/local/heymochi/setup.html**. Connect your own OpenAI or Anthropic account, optionally authorize Google Calendar or Tasks, and assign your voice assistant to the Echo. The guide also covers the TECHO5 browser, wake word and an end-to-end voice test.
 
 [Deutsche Schritt-für-Schritt-Anleitung](mochi_setup/DOCS.md) · [Portable setup ZIP and checksum](https://github.com/bitvive/HeyMochi/releases/tag/setup-v0.3.0) · [TECHO5 firmware project](https://github.com/HuskerMinion/techo5)
+
+## Room views
+
+Mochi spends his day in six rooms. Select a scene to open the full 960 × 480 browser view.
+
+| Winter room | Kitchen |
+| --- | --- |
+| [![Mochi lifts a cup of tea by the snowy window](docs/media/rooms/winterstube.webp)](docs/media/rooms/winterstube.webp) | [![Mochi stands at the chopping board beside the soup pot](docs/media/rooms/kueche.webp)](docs/media/rooms/kueche.webp) |
+
+| Bathroom | Bedroom |
+| --- | --- |
+| [![Mochi peeks over the rim of a wooden soaking tub](docs/media/rooms/bad.webp)](docs/media/rooms/bad.webp) | [![Mochi stretches on the futon](docs/media/rooms/schlafzimmer.webp)](docs/media/rooms/schlafzimmer.webp) |
+
+| Laundry room | Garage |
+| --- | --- |
+| [![Mochi tends to the laundry beside the washing machine](docs/media/rooms/waschraum.webp)](docs/media/rooms/waschraum.webp) | [![Mochi polishes the headlight of a little green car](docs/media/rooms/garage.webp)](docs/media/rooms/garage.webp) |
 
 <!-- heymochi-films:start -->
 
