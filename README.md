@@ -14,7 +14,15 @@ Mochi is a little rice cake who keeps you company on an Echo Show 5. Say somethi
 2. Use **Setup starten** above. In the Home Assistant OS app store install and start **HeyMochi Setup**. It checks for a connected TECHO5 Show 5 before installing the room and automation blueprints. If several are paired, set the app's **satellite** option to the intended Assist satellite entity ID.
 3. In your own Home Assistant, open **/local/heymochi/setup.html**. Connect your own OpenAI or Anthropic account, optionally authorize Google Calendar or Tasks, and assign your voice assistant to the Echo. The guide also covers the TECHO5 browser, wake word and an end-to-end voice test.
 
-[Deutsche Schritt-für-Schritt-Anleitung](mochi_setup/DOCS.md) · [Portable setup ZIP and checksum](https://github.com/bitvive/HeyMochi/tree/main/downloads/0.3.1) · [TECHO5 firmware project](https://github.com/HuskerMinion/techo5)
+[Deutsche Schritt-für-Schritt-Anleitung](mochi_setup/DOCS.md) · [Portable setup ZIP and checksum](https://github.com/bitvive/HeyMochi/releases/tag/setup-v0.4.0) · [TECHO5 firmware project](https://github.com/HuskerMinion/techo5)
+
+## Over-the-air updates
+
+On Home Assistant OS, open **Settings → Updates** for **HeyMochi Setup** and the optional **Mochis Gesprächsanzeige** (display) and **Mochis Echtzeitstimme** (voice) apps installed from this repository. Home Assistant downloads the update over the network. The Echo keeps its saved room URL.
+
+After updating Setup from 0.3.1, **start it once** to apply the files. For future releases, the included **HeyMochi-Setup nach Updates anwenden** blueprint can do that automatically. Update the display and voice between conversations. If you installed them from a ZIP, follow the one-time migration steps for your options and relay certificate. [Updates und Wiederherstellung](mochi_setup/DOCS.md#ota-updates) · [Live app migration](live/README.md#moving-from-local-zip-apps)
+
+For a release, bump `version` in each changed app's `config.yaml` and update its `CHANGELOG.md`. Room assets are shared by Setup and the display. Bump the Setup version for a new portable ZIP. Run `python3 scripts/build-setup.py --refresh`, review the generated display files and manifest, then run `python3 scripts/check-setup.py dist/HeyMochi-Setup.zip`. Home Assistant reads the repository's default branch. The release workflow builds all three app images before publishing the versioned download.
 
 ## Room views
 

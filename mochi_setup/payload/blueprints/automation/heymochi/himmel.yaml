@@ -3,6 +3,13 @@ blueprint:
   description: Sendet den Sonnenstand des Zuhauses und das Wetter an Mochis Gesprächsanzeige.
   domain: automation
   input:
+    anzeige:
+      name: Mochis Gesprächsanzeige
+      description: Wähle die installierte Gesprächsanzeige aus dem HeyMochi-Repository. Bestehende ZIP-Installationen verwenden die lokale App.
+      default: local_mochi_turn_display
+      selector:
+        app:
+          name: Mochis Gesprächsanzeige
     wetter:
       name: Wetter am Wohnort
       selector:
@@ -22,7 +29,7 @@ triggers:
 actions:
   - action: hassio.app_stdin
     data:
-      app: local_mochi_turn_display
+      app: !input anzeige
       input:
         kind: himmel
         weather: "{{ states(wetter) }}"

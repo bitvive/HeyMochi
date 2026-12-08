@@ -4,10 +4,20 @@ on:
     branches: [main]
     paths:
       - mochi_setup/**
+      - live/**
+      - frames/**
       - repository.yaml
       - scripts/*-setup.py
       - .github/workflows/setup.yml
   workflow_dispatch:
+  pull_request:
+    paths:
+      - mochi_setup/**
+      - live/**
+      - frames/**
+      - scripts/*-setup.py
+      - repository.yaml
+      - .github/workflows/setup.yml
 
 concurrency:
   group: heymochi-setup-release
@@ -32,7 +42,13 @@ jobs:
         run: |
           docker build --tag heymochi-setup mochi_setup
           docker run --rm --network none heymochi-setup python -Bc 'from install import ROOT, checksum, manifest; files = manifest(); assert all(checksum((ROOT / "payload" / name).read_bytes()) == digest for name, digest in files.items())'
-      - name: Publish the setup preview
+      - name: Build and load both OTA apps from their store directories
+        run: |
+          docker build --tag mochi-display live/mochi_turn_display
+          docker run --rm --network none mochi-display python -Bc 'import server; assert all(server.PHASES.values()); assert server.backdrop("garage", 0)[1]; assert server.Display("x"*24).house.app() is not None'
+          docker build --tag mochi-voice live/mochi_realtime
+          docker run --rm --network none mochi-voice python -Bc 'import server; assert server.CERT.parent == server.KEY.parent'
+      - name: Publish the verified setup
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -40,14 +56,10 @@ jobs:
           version=$(sed -nE 's/^version: "([0-9]+\.[0-9]+\.[0-9]+)"$/\1/p' mochi_setup/config.yaml)
           test -n "$version"
           tag="setup-v$version"
-          if [ "$tag" = "setup-v0.3.1" ]; then
-            if [ "$(gh release view "$tag" --json isPrerelease --jq .isPrerelease)" = "true" ]; then
-              gh release edit "$tag" --prerelease=false --latest --title "HeyMochi Setup $version"
-            fi
-          elif gh release view "$tag" > /dev/null 2>&1; then
+          if gh release view "$tag" > /dev/null 2>&1; then
             echo "Setup $version is already published."
           else
             gh release create "$tag" dist/HeyMochi-Setup.zip dist/HeyMochi-Setup.zip.sha256 \
-              --target "$GITHUB_SHA" --prerelease --latest=false --title "HeyMochi Setup $version · In progress" \
-              --notes "Home Assistant setup for an already paired TECHO5 Echo Show 5. Private hardware testing is limited to one first-generation unit with older stock firmware and TECHO5 v1.6.66. Open DOCS.md in the ZIP for setup instructions. Each household connects its own provider and Google accounts."
+              --target "$GITHUB_SHA" --latest --title "HeyMochi Setup $version" \
+              --notes-file mochi_setup/CHANGELOG.md
           fi

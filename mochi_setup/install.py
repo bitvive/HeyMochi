@@ -14,26 +14,35 @@ from device import check
 ROOT = Path(__file__).resolve().parent
 RECEIPT = ".heymochi-setup.json"
 PREFIXES = ("www/heymochi/", "blueprints/automation/heymochi/")
+# The 0.3.1 ZIP shipped this optional blueprint outside the installer's receipt.
+LEGACY_SKY = {"blueprints/automation/heymochi/himmel.yaml":
+              "68550181a8db409960e2e8655df086eaf28fcd4521a4f008a0f25441d961ba13"}
 
 
 def checksum(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def validate_entries(entries):
+    if not isinstance(entries, dict) or "www/heymochi/setup.html" not in entries:
+        raise ValueError("Incomplete setup file list")
+    for name, digest in entries.items():
+        if (not isinstance(digest, str) or not re.fullmatch(r"[a-f0-9]{64}", digest)
+                or not re.fullmatch(r"[a-z0-9_./-]+", name)
+                or not name.startswith(PREFIXES)
+                or any(part in ("", ".", "..") for part in name.split("/"))):
+            raise ValueError("Invalid setup file list")
+    return entries
+
+
 def manifest():
     entries = {}
     for line in (ROOT / "payload.sha256").read_text().splitlines():
         digest, name = line.split("  ", 1)
-        if (not re.fullmatch(r"[a-f0-9]{64}", digest)
-                or not re.fullmatch(r"[a-z0-9_./-]+", name)
-                or not name.startswith(PREFIXES)
-                or any(part in ("", ".", "..") for part in name.split("/"))
-                or name in entries):
+        if name in entries:
             raise ValueError("Invalid payload manifest")
         entries[name] = digest
-    if "www/heymochi/setup.html" not in entries:
-        raise ValueError("Incomplete payload manifest")
-    return entries
+    return validate_entries(entries)
 
 
 def atomic_write(path, data, mode):
@@ -48,7 +57,7 @@ def atomic_write(path, data, mode):
         temp.unlink(missing_ok=True)
 
 
-def install(config):
+def install(config, ha_url=None, satellite=None):
     config = config.resolve(strict=True)
     if not (config / "configuration.yaml").is_file():
         raise ValueError("Choose the Home Assistant directory containing configuration.yaml")
@@ -59,29 +68,38 @@ def install(config):
         receipt = config / RECEIPT
         if receipt.is_symlink() or (receipt.exists() and not receipt.is_file()):
             raise ValueError("Invalid setup receipt")
-        previous = json.loads(receipt.read_text()) if receipt.exists() else {}
-        if not isinstance(previous, dict):
-            raise ValueError("Invalid setup receipt")
+        previous = validate_entries(json.loads(receipt.read_text())) if receipt.exists() else {}
+        if not previous:
+            check(ha_url, satellite)
         entries = manifest()
         changes = {}
-        for name, digest in entries.items():
+        removals = []
+        for name in sorted(previous.keys() | entries.keys()):
+            target = config / name
+            if target.resolve() != target or (target.exists() and not target.is_file()):
+                raise ValueError(f"Unexpected installation path: {name}")
+            if name not in entries:
+                # Retired package files may since have become local customizations.
+                if target.exists() and checksum(target.read_bytes()) == previous[name]:
+                    removals.append(target)
+                continue
+            digest = entries[name]
             source = ROOT / "payload" / name
             data = source.read_bytes()
             if source.resolve() != source or checksum(data) != digest:
                 raise ValueError(f"Package verification failed: {name}")
-            target = config / name
-            if target.resolve() != target or (target.exists() and not target.is_file()):
-                raise ValueError(f"Unexpected installation path: {name}")
             if target.exists():
                 old = checksum(target.read_bytes())
                 if old == digest:
                     continue
-                if old != previous.get(name):
+                if old != previous.get(name, LEGACY_SKY.get(name)):
                     raise ValueError(f"Local file differs. Move it aside before retrying: {name}")
             changes[target] = data
         # A retry recognizes files already written if the process was interrupted.
         for path, data in changes.items():
             atomic_write(path, data, 0o644)
+        for path in removals:
+            path.unlink()
         if previous != entries:
             atomic_write(receipt, json.dumps(entries, indent=2).encode(), 0o600)
         print(f"Installed or updated {len(changes)} files. Open /local/heymochi/setup.html in Home Assistant.")
@@ -97,7 +115,6 @@ if __name__ == "__main__":
     parser.add_argument("--satellite", help="Entity ID when several TECHO5 units are paired")
     try:
         args = parser.parse_args()
-        check(args.ha_url, args.satellite)
-        install(args.config)
+        install(args.config, args.ha_url, args.satellite)
     except (OSError, ValueError) as error:
         sys.exit(str(error))

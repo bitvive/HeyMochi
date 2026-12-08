@@ -6,6 +6,9 @@
 !payload/
 !payload/**/
 !payload/blueprints/automation/heymochi/aufgaben_und_kalender.yaml
+!payload/blueprints/automation/heymochi/himmel.yaml
+!payload/blueprints/automation/heymochi/nach_echtzeit.yaml
+!payload/blueprints/automation/heymochi/setup_update.yaml
 !payload/blueprints/automation/heymochi/winterstube.yaml
 !payload/blueprints/automation/heymochi/zimmer_oeffnen.yaml
 !payload/www/heymochi/assets/haus/auge-links.webp

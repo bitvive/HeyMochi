@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 from pathlib import Path
+import re
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 REPO = Path(__file__).resolve().parents[1]
@@ -22,13 +23,36 @@ def payload_files():
         files.append(ROOM + "assets/haus/" + image + ".webp")
     for cue in ("abhaken", "kalender", "notieren", "zuhoeren", "schneidebrett", "wecklaut"):
         files.append(ROOM + "assets/toene/" + cue + ".wav")
-    for name in ("winterstube", "zimmer_oeffnen", "aufgaben_und_kalender"):
+    for name in ("winterstube", "zimmer_oeffnen", "aufgaben_und_kalender",
+                 "himmel", "nach_echtzeit", "setup_update"):
         files.append(BLUEPRINT + name + ".yaml")
     return sorted(files)
 
 
+def generated_file(path, data, refresh):
+    if path.is_file() and path.read_bytes() == data:
+        return
+    if not refresh:
+        raise ValueError(f"Regenerate {path.relative_to(REPO)} with --refresh")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+
+
+def fingerprint(page, directory):
+    def hashed(match):
+        name = match[1]
+        digest = hashlib.sha256((directory / name).read_bytes()).hexdigest()[:16]
+        return f'"{name}?v={digest}"'
+
+    return re.sub(r'"([a-z0-9_-]+\.(?:css|js))(?:\?v=[a-zA-Z0-9.]+)?"', hashed, page)
+
+
 def build(out, refresh):
     paths = payload_files()
+    web = APP / "payload" / ROOM
+    for name in ("index.html", "setup.html"):
+        page = web / name
+        generated_file(page, fingerprint(page.read_text(), web).encode(), refresh)
     content = {}
     manifest = []
     for path in paths:
@@ -56,11 +80,13 @@ def build(out, refresh):
     live = REPO / "live"
     for app in ("mochi_realtime", "mochi_turn_display"):
         base = "live/addons/" + app + "/"
-        for name in ("app.yaml", "Dockerfile", "server.py", *(("motion.py", "speech_level.py") if app == "mochi_realtime" else ("house.py",))):
-            content[base + ("config.yaml" if name == "app.yaml" else name)] = (live / app / name).read_bytes()
+        for name in ("config.yaml", "CHANGELOG.md", "Dockerfile", "server.py", *(("motion.py", "speech_level.py") if app == "mochi_realtime" else ("house.py",))):
+            content[base + name] = (live / app / name).read_bytes()
     base = "live/addons/mochi_turn_display/"
-    for source, dest, pattern in ((live / "mochi_turn_display/frames", "frames/", "*.jpg"),
-                                  (live / "mochi_turn_display/poses", "sprites/", "*.png"),
+    display = live / "mochi_turn_display"
+    for source, dest, pattern in ((display / "frames", "frames/", "*.jpg"),
+                                  (display / "sprites", "sprites/", "pose-*.png"),
+                                  (display / "sprites", "sprites/", "wake_*.png"),
                                   (REPO / "frames", "sprites/", "*.png")):
         for image in sorted(source.glob(pattern)):
             content[base + dest + image.name] = image.read_bytes()
@@ -68,11 +94,24 @@ def build(out, refresh):
         if path.startswith(ROOM) and not path.startswith((ROOM + "setup", ROOM + "wake/")):
             content[base + "web/" + path[len(ROOM):]] = content["payload/" + path]
     index = base + "web/index.html"
+    version = re.search(r'^version: "([0-9]+\.[0-9]+\.[0-9]+)"$', (display / "config.yaml").read_text(), re.M)[1]
+    bridge = (live / "echo.js").read_bytes()
+    script = f'<script defer src="echo.js?v={hashlib.sha256(bridge).hexdigest()[:16]}"></script>'
     content[index] = content[index].replace(b"connect-src 'none'", b"connect-src 'self'").replace(
-        b"</head>", b'<script defer src="echo.js?v=0.3.1"></script></head>')
-    content[base + "web/echo.js"] = (live / "echo.js").read_bytes()
+        b"</head>", f'<meta name="mochi-display-version" content="{version}">{script}</head>'.encode())
+    content[base + "web/echo.js"] = bridge
+    content[base + "web/version.txt"] = (version + "\n").encode()
+    # Supervisor builds from each app's own directory. Keep its browser files and
+    # native turn sprites byte-identical to the portable app build context.
+    expected = {key[len(base):] for key in content if key.startswith((base + "web/", base + "sprites/"))}
+    for path in sorted(expected):
+        generated_file(display / path, content[base + path], refresh)
+    actual = {p.relative_to(display).as_posix() for folder in ("sprites", "web")
+              for p in (display / folder).rglob("*") if p.is_file() or p.is_symlink()}
+    if actual != expected:
+        raise ValueError(f"Unexpected display files: {sorted(actual - expected)}")
     for name in ("nach_echtzeit.yaml", "himmel.yaml"):
-        content["live/blueprints/automation/heymochi/" + name] = (live / "blueprints" / name).read_bytes()
+        content["live/" + BLUEPRINT + name] = content["payload/" + BLUEPRINT + name]
     content["live/README.md"] = (live / "README.md").read_bytes()
     content["LICENSE"] = (REPO / "LICENSE").read_bytes()
     out.mkdir(parents=True, exist_ok=True)

@@ -1,5 +1,5 @@
 name: Mochis Echtzeitstimme
-version: "0.2.1"
+version: "0.2.2"
 slug: mochi_realtime
 description: Vermittelt den privaten Audio-WebSocket des Echo an OpenAI Realtime.
 arch: [amd64, aarch64]

@@ -68,9 +68,9 @@ def check(archive):
         (config / "configuration.yaml").write_text("default_config:\n")
         server = ThreadingHTTPServer(("127.0.0.1", 0), TestHA)
         threading.Thread(target=server.serve_forever, daemon=True).start()
-        def run(*extra, ok=True):
+        def run(*extra, ok=True, installer=kit, target=config):
             result = subprocess.run(
-                [sys.executable, "-B", str(kit / "install.py"), "--config", str(config), "--ha-url",
+                [sys.executable, "-B", str(installer / "install.py"), "--config", str(target), "--ha-url",
                  f"http://127.0.0.1:{server.server_port}", *extra],
                 input="fixture\n", capture_output=True, text=True,
                 env={**os.environ, "PYTHONWARNINGS": "ignore"}, timeout=15, start_new_session=True)
@@ -107,13 +107,45 @@ def check(archive):
             assert outside.read_text() == "keep"
             page.unlink()
             run()
+
+            # Upgrade an actual 0.3.1 install, including its optional local sky
+            # blueprint. A conflict must leave the entire old payload usable.
+            legacy = root / "legacy"
+            previous_zip = Path(__file__).resolve().parents[1] / "downloads/0.3.1/HeyMochi-Setup.zip"
+            with ZipFile(previous_zip) as previous:
+                previous.extractall(legacy)
+            upgrade = root / "upgrade"
+            upgrade.mkdir()
+            (upgrade / "configuration.yaml").write_text("default_config:\n")
+            run(installer=legacy, target=upgrade)
+            sky_path = Path("blueprints/automation/heymochi/himmel.yaml")
+            old_sky = (legacy / "live" / sky_path).read_bytes()
+            (upgrade / sky_path).write_bytes(old_sky)
+            local = upgrade / "www/heymochi/my-note.txt"
+            local.write_text("keep my note")
+            old_page = upgrade / "www/heymochi/setup.html"
+            old_page.write_text("user-edited")
+            server.devices = []
+            original_receipt = (upgrade / ".heymochi-setup.json").read_bytes()
+            run(ok=False, target=upgrade)
+            assert (upgrade / sky_path).read_bytes() == old_sky
+            assert (upgrade / ".heymochi-setup.json").read_bytes() == original_receipt
+            old_page.write_bytes((legacy / "payload/www/heymochi/setup.html").read_bytes())
+            # Simulate one completed atomic write before an interrupted update.
+            (upgrade / "www/heymochi/index.html").write_bytes((kit / "payload/www/heymochi/index.html").read_bytes())
+            run(target=upgrade)
+            assert local.read_text() == "keep my note"
+            for line in (kit / "payload.sha256").read_text().splitlines():
+                digest, name = line.split("  ", 1)
+                assert hashlib.sha256((upgrade / name).read_bytes()).hexdigest() == digest
+            assert "0 files" in run(target=upgrade)
             (kit / "payload/www/heymochi/setup.html").write_text("changed after packaging")
             run(ok=False)
             assert (config / "configuration.yaml").read_text() == "default_config:\n"
         finally:
             server.shutdown()
             server.server_close()
-    print("Device selection, offline refusal, install, repeat, conflict, symlink and integrity checks passed.")
+    print("Verified first install, offline 0.3.1 upgrade, legacy blueprint, retry, repeat, conflict, symlink and integrity checks.")
 
 
 if __name__ == "__main__":

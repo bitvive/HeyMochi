@@ -1,0 +1,33 @@
+blueprint:
+  name: HeyMochi-Setup nach Updates anwenden
+  description: Startet die einmalig laufende Setup-App, sobald Home Assistant eine neue App-Version installiert hat.
+  domain: automation
+  input:
+    setup_app:
+      name: HeyMochi Setup
+      selector:
+        app:
+          name: HeyMochi Setup
+    update_entity:
+      name: Update-Entität von HeyMochi Setup
+      selector:
+        entity:
+          filter:
+            - domain: update
+              integration: hassio
+triggers:
+  - trigger: state
+    entity_id: !input update_entity
+    attribute: installed_version
+conditions:
+  - condition: template
+    value_template: >-
+      {{ trigger.from_state is not none and trigger.to_state is not none
+         and trigger.from_state.attributes.get('installed_version') is string
+         and trigger.to_state.attributes.get('installed_version') is string
+         and trigger.from_state.attributes.installed_version != trigger.to_state.attributes.installed_version }}
+actions:
+  - action: hassio.app_start
+    data:
+      app: !input setup_app
+mode: queued

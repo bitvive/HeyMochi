@@ -14,6 +14,7 @@ from aiohttp import ClientError, ClientSession, ClientTimeout, web
 from PIL import Image, ImageDraw
 
 WEB = Path(__file__).parent / "web"
+DISPLAY_VERSION = (WEB / "version.txt").read_text().strip()
 SPRITES = Path(__file__).parent / "sprites"
 SHARED = Path("/share/mochi")
 ROOMS = {"winterstube", "schlafzimmer", "bad", "garage", "waschraum", "kueche"}
@@ -166,7 +167,8 @@ class House:
 
     def public(self):
         self.clock()
-        return {"rev":self.rev,"phase":self.display.phase,"sky":self.sky,"resume":self.resume}
+        return {"rev":self.rev,"phase":self.display.phase,"sky":self.sky,"resume":self.resume,
+                "display_version": DISPLAY_VERSION}
 
     async def events(self, request):
         if request.query.get("since") == str(self.rev):
@@ -237,5 +239,6 @@ class House:
         app.router.add_get("/haus/ereignisse",self.events)
         app.router.add_post("/haus/szene",self.snapshot)
         app.router.add_get("/",index)
+        app.router.add_get("/index.html",index)
         app.router.add_static("/",WEB,show_index=False)
         return app

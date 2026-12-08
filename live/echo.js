@@ -5,6 +5,7 @@
   if(!query.has('live') || !/^https?:$/.test(location.protocol))return;
   const room=window.MochiZimmer;
   const controller=query.has('display');
+  const version=document.querySelector('meta[name="mochi-display-version"]')?.content;
   let revision=-1,phase=null,skyAt=null,stopped=false,abort,ready=false;
   let handled=0;try{handled=Number(localStorage.getItem('mochi-gespraech'))||0;}catch{}
   function publish(){
@@ -22,6 +23,14 @@
         const r=await fetch('haus/ereignisse?since='+revision,{signal:abort.signal,cache:'no-store'});
         if(!r.ok)throw Error();
         const value=await r.json();revision=value.rev;
+        if(value.phase==='idle' && version && value.display_version && value.display_version!==version){
+          const next=new URL(location.href);
+          if(next.searchParams.get('mochi_version')!==value.display_version){
+            next.searchParams.set('mochi_version',value.display_version);
+            location.replace(next.href);
+            return;
+          }
+        }
         if(value.sky?.at!==skyAt){room.wetter(value.sky);skyAt=value.sky?.at;}
         const back=value.resume, missed=back?.turn>handled && Date.now()-back.turn<600000;
         if(phase===null&&missed&&controller&&!query.has('start')&&back.room&&back.id){
