@@ -77,6 +77,7 @@
     const t=time%activities[id].duration, p=t/activities[id].duration;
     const a={dx:0, lift:0, stretch:1+.012*wave(p), angle:0, gazeX:0, gazeY:0,
       eyeH:1, eyeW:1, asym:0, lids:1, happy:false, cup:0, page:0, sparkle:0, signal:0};
+    if(activities[id].pose){activities[id].pose(a,p);return a;}
     switch(id){
       case 'ruhen':
         a.gazeX=4*wave(p); a.lids=blink(t,3.55); break;

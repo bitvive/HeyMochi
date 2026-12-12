@@ -20,6 +20,13 @@ SHARED = Path("/share/mochi")
 ROOMS = {"winterstube", "schlafzimmer", "bad", "garage", "waschraum", "kueche"}
 DAILY = {"kochen","ruehren","waesche","socken","baden","yuzu","polieren","sterne","strecken",
          "origami","tee","lesen","schnee","ruhen","huepfen","schlafen","mittagsschlaf","aufwachen"}
+# When a live turn takes over, cross-fade from the nearest existing body pose.
+FESTIVE = {
+    "baumschmuck":"schnee", "einpacken":"origami", "zimtsterne":"kochen", "kakao":"ruhen",
+    "lichterschiff":"baden", "schneeblasen":"yuzu", "sternenlicht":"sterne", "schneekugel":"sterne",
+    "stiefel":"socken", "muetze":"ruhen", "beladen":"huepfen", "glocken":"polieren",
+}
+DAILY.update(FESTIVE)
 PHASE = {"idle":"idle","listening":"listening","processing":"thinking","responding":"replying","done":"done"}
 COUNTS = {"idle":1,"listening":12,"thinking":12,"replying":10,"done":8,"wake":5}
 TILE_W, TILE_H = 226, 228
@@ -32,8 +39,12 @@ def jpeg(im):
 
 
 @lru_cache(maxsize=3)
-def backdrop(room, shade):
+def backdrop(room, shade, festive=False):
     image = Image.open(WEB / "assets/haus" / (room + ".webp")).convert("RGB")
+    if festive:
+        with Image.open(WEB / "assets/haus" / (room + "-fest.webp")) as decor:
+            layer = decor.convert("RGBA")
+            image.paste(layer, (0,0), layer)
     if room == "winterstube":
         for name, x, y, width in (("kissen",139,377,143),("buch",263,424,110),
                                   ("teetisch",806,423,110),("teeschale",806,389,43)):
@@ -187,7 +198,8 @@ class House:
             if scene["room"] not in ROOMS or scene["id"] not in DAILY:
                 raise ValueError()
             now=time.time()
-            data={"room":scene["room"],"id":scene["id"],"x":max(90,min(867,int(scene["x"]))),
+            data={"room":scene["room"],"id":scene["id"],"fest":scene.get("fest") is True,"x":max(90,min(867,int(scene["x"]))),
+                  "rundeBis":max(0,min((now+1800)*1000,float(scene.get("rundeBis",0)))),
                   "basisX":max(90,min(867,int(scene.get("basisX",scene["x"])))),
                   "basisY":max(255,min(458,int(scene.get("basisY",scene["y"])))),
                   "sekunden":max(0,min(16,float(scene.get("sekunden",0)))),
@@ -204,7 +216,7 @@ class House:
 
     def tile(self,phase,n):
         scene=self.turn_scene
-        bg,_=backdrop(scene["room"],scene.get("shade",0))
+        bg,_=backdrop(scene["room"],scene.get("shade",0),scene.get("fest",False))
         x,y=scene["x"],scene["y"]
         scale=(.67+max(0,min(1,(y-315)/147))*.32)/.94
         size=round(256*scale)
@@ -225,7 +237,7 @@ class House:
         actor=sprite(name)
         elapsed=time.monotonic()-self.turn_at
         if 0<=elapsed<.32:
-            prior=sprite("pose-"+scene["id"]+".png")
+            prior=sprite("pose-"+FESTIVE.get(scene["id"],scene["id"])+".png")
             actor=Image.blend(prior,actor,elapsed/.32)
         h=size+(round(6*self.energy) if phase=="responding" else 0)
         actor=actor.resize((size,h),Image.Resampling.BILINEAR)

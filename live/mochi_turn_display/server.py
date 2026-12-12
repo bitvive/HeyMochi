@@ -104,9 +104,9 @@ class Display:
                 self.house.clock()
                 phase = self.phase
                 scene = self.house.turn_scene
-                scene_key = (scene.get("room"), scene.get("shade", 0), self.house.turn_at)
+                scene_key = (scene.get("room"), scene.get("shade", 0), scene.get("fest", False), self.house.turn_at)
                 if last_scene != scene_key:
-                    background = backdrop(*scene_key[:2])[1] if scene else ROOM
+                    background = backdrop(*scene_key[:3])[1] if scene else ROOM
                     await send(1, bytes(4) + background)
                     last_scene = scene_key
                     last = None

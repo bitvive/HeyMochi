@@ -8,6 +8,12 @@ import time
 SHARED = Path("/share/mochi")
 # Only local, known states are turned into model instructions.
 ACTIONS = {
+    "baumschmuck": "den Weihnachtsbaum schmücken", "einpacken": "ein Geschenk einpacken",
+    "zimtsterne": "Zimtsterne mit Zuckerguss verzieren", "kakao": "Festtagskakao rühren",
+    "lichterschiff": "kleine Schwimmlichter aussetzen", "schneeblasen": "Schneeflockenblasen pusten",
+    "sternenlicht": "die Papiersterne aufleuchten lassen", "schneekugel": "die Schneekugel schütteln",
+    "stiefel": "Weihnachtsstrümpfe mit Süßigkeiten füllen", "muetze": "eine Zipfelmütze anprobieren",
+    "beladen": "Geschenke aufs Autodach laden", "glocken": "Weihnachtsglöckchen läuten",
     "kochen": "Gemüse für deine Suppe schneiden", "ruehren": "die Suppe umrühren",
     "baden": "im warmen Ofuro baden", "yuzu": "eine schwimmende Yuzu anstupsen",
     "schlafen": "schlafen", "mittagsschlaf": "Mittagsschlaf halten", "strecken": "dich strecken",

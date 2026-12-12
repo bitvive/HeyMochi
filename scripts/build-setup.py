@@ -14,14 +14,15 @@ BLUEPRINT = "blueprints/automation/heymochi/"
 def payload_files():
     files = [ROOM + f for f in (
         "index.html", "mochi.js", "haus.js", "gegenstaende.js", "tageslicht.js",
-        "zimmer.js", "zimmer.css", "setup.html", "setup.css", "setup.js",
+        "weihnachten.js", "zimmer.js", "zimmer.css", "setup.html", "setup.css", "setup.js",
         "wake/hey_mochi.json", "wake/hey_mochi.tflite", "assets/haus/mochi.png",
     )]
     rooms = ("winterstube", "schlafzimmer", "kueche", "bad", "waschraum", "garage")
     sprites = ("auge-links", "auge-rechts", "koerper", "buch", "kissen", "kuehlschrank", "teetisch", "teeschale")
-    for image in (*rooms, *(r + "-klein" for r in rooms), *sprites):
+    for image in (*rooms, *(r + "-klein" for r in rooms), *(r + "-fest" for r in rooms),
+                  *(r + "-fest-klein" for r in rooms), *sprites):
         files.append(ROOM + "assets/haus/" + image + ".webp")
-    for cue in ("abhaken", "kalender", "notieren", "zuhoeren", "schneidebrett", "wecklaut"):
+    for cue in ("abhaken", "kalender", "notieren", "zuhoeren", "schneidebrett", "wecklaut", "glocke-c", "glocke-e", "glocke-g"):
         files.append(ROOM + "assets/toene/" + cue + ".wav")
     for name in ("winterstube", "zimmer_oeffnen", "aufgaben_und_kalender",
                  "himmel", "nach_echtzeit", "setup_update"):

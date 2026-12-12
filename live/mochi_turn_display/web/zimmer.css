@@ -26,7 +26,7 @@ button:focus-visible, canvas:focus-visible { outline: 3px solid #9a5d19; outline
 .frame.night .room { filter: brightness(.56) saturate(.80); }
 .frame.night canvas { filter: brightness(.83); }
 .caption { position: absolute; left: 50%; top: 5%; transform: translateX(-50%); margin: 0; padding: 8px 18px; max-width: 90%; width: max-content; overflow-wrap: anywhere; text-align: center; border-radius: 16px; background: #312821ed; color: #fff3dc; font-size: clamp(13px, 2vw, 19px); pointer-events: none; }
-.frame canvas { touch-action: manipulation; cursor: pointer; }
+.frame canvas { touch-action: manipulation; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 #back { display: none; }
 .scene-controls { justify-content: space-between; gap: 18px; padding: 14px 0 16px; border-bottom: 1px solid var(--rule); }
 .activity { gap: 9px; margin: 0; color: var(--quiet); font-size: 14px; }
@@ -88,3 +88,22 @@ body.immersive #rooms button[aria-pressed=true] span::after { float:none; margin
   .scene-controls {flex-wrap:wrap;}
   body.immersive #rooms {grid-template-columns:repeat(6,minmax(0,1fr));}
 }
+/* Season controls stay outside the 2:1 display surface. */
+.fest { --accent:#973d32; --night:#305747; }
+.fest .scene-controls { flex-wrap:wrap; gap:10px 16px; }
+#tour { border:1px solid #b88e70; color:#813326; border-radius:20px; padding:8px 13px; background:#fff8e9; }
+#tour[aria-pressed=true], #festive button[aria-pressed=true] { color:#fff9ea; background:#90382e; border-color:#90382e; }
+#tour:disabled { opacity:.55; cursor:default; }
+#christmas legend { color:var(--accent); }
+#christmas legend::before { content:'✦'; font-size:.75em; margin-right:6px; color:#ad692c; }
+#festive button { border-color:#cca68d; }
+#festive button:hover, #tour:enabled:hover { border-color:var(--accent); }
+@media (min-width:961px) {
+  .fest .actions { grid-template-columns:.82fr 1.15fr 1.1fr .93fr; gap:16px; }
+}
+@media (min-width:661px) and (max-width:960px) {
+  .fest .actions { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+#tour-display { display:none; position:absolute; left:12px; top:12px; padding:9px 14px; border-radius:20px; border:1px solid #b88e70; color:#813326; background:#fff8e9f5; }
+body.immersive.show-tools #tour-display, body.immersive #tour-display:focus-visible { display:block; }
+#tour-display[aria-pressed=true] { color:#fff9ea; background:#90382e; }

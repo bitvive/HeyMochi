@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const M=window.Mochi, H=window.MochiHaus, rooms=H.rooms;
+  const M=window.Mochi, H=window.MochiHaus, rooms=H.rooms, F=window.MochiFest;
   const el=id=>document.getElementById(id);
   const canvas=el('scene'), c=canvas.getContext('2d'), frame=document.querySelector('.frame'), background=frame.querySelector('.room');
   const media=matchMedia('(prefers-reduced-motion: reduce)'), query=new URLSearchParams(location.search);
@@ -16,6 +16,41 @@
   function stored(key,fallback){try{return JSON.parse(localStorage.getItem('mochi-'+key))??fallback;}catch{return fallback;}}
   function save(key,value){try{localStorage.setItem('mochi-'+key,JSON.stringify(value));}catch{}}
   let today=localDay(), nap=stored('mittag',{}), bag=[], nightGrace=0, voice=null, afterWake=null;
+  const season=()=>query.get('fest')==='an'||(query.get('fest')!=='aus'&&F.inSeason(today.day));
+  let festive=season(), tourUntil=0, tourBag=[], frozenAt=0;
+  function decorate(){
+    const scene=F.scenes[state.room];
+    background.alt=rooms[state.room].alt+(festive?' '+scene.detail:'');
+    if(festive)F.prepare(state.room,paint);
+    for(const [room,button] of roomButtons){
+      const layer=button.querySelector('.fest-deko');
+      if(festive&&!layer){
+        const art=document.createElement('img');art.className='fest-deko';art.alt='';
+        art.width=200;art.height=100;art.src='assets/haus/'+room+'-fest-klein.webp';
+        art.onerror=()=>art.remove();button.firstChild.after(art);
+      }else if(!festive)layer?.remove();
+    }
+    document.body.classList.toggle('fest',festive);
+    el('christmas').hidden=!festive;
+    el('tour').hidden=el('tour-display').hidden=!festive;
+  }
+  function stopTour(){tourUntil=frozenAt=0;tourBag=[];}
+  function tourStatus(){
+    const active=!!tourUntil;
+    const disabled=!!voice||(!active&&(today.night||sleeping()));
+    const remaining=Math.ceil((tourUntil-(frozenAt||Date.now()))/60000);
+    const label=active?'Runde beenden · '+Math.max(1,remaining)+' Min.':'Weihnachtsrunde · 30 Min.';
+    for(const button of [el('tour'),el('tour-display')]){
+      button.disabled=disabled;
+      button.setAttribute('aria-pressed',String(active));
+      if(button.textContent!==label)button.textContent=label;
+    }
+  }
+  function freezeTour(){
+    if(!tourUntil)return;
+    if(state.paused&&!frozenAt)frozenAt=Date.now();
+    if(!state.paused&&frozenAt){tourUntil+=Date.now()-frozenAt;frozenAt=0;}
+  }
   function prepareDay(){
     if(nap.day!==today.day){
       nap={day:today.day,at:720+Math.floor(Math.random()*151),until:0,taken:false}; save('mittag',nap);
@@ -26,6 +61,7 @@
   try {sound=localStorage.getItem('mochi-ton')!=='aus';} catch {}
   const cues={zuhoeren:'zuhoeren',notieren:'notieren',abhaken:'abhaken',erledigt:'abhaken',kalender:'kalender',
     wecklaut:'wecklaut',schneidebrett:'schneidebrett'};
+  for(const name of ['glocke-c','glocke-e','glocke-g'])cues[name]=name;
   function stopSound(){if(playing){playing.pause();playing=null;}}
   function playCue(id,volume=1){
     stopSound(); if(!sound||!cues[id])return;
@@ -51,10 +87,11 @@
     ctx.save();ctx.translate(x,y);ctx.scale(s,s);M.restingProp(ctx,id,time);ctx.restore();
   }
   function drawRoom(ctx,id,t,pos,ambientTime,move={},room=state.room,pose=M.pose(id,t)){
-    const home=room==='winterstube',tub=id==='baden'||id==='yuzu', s=depth(pos.y);
+    const home=room==='winterstube',tub=['baden','yuzu','lichterschiff','schneeblasen'].includes(id), s=depth(pos.y);
     window.MochiHimmel.paint(ctx,room,ambientTime);
     if(room==='bad')H.bath(ctx,ambientTime);
     const p=(t%M.activities[id].duration)/M.activities[id].duration;
+    if(festive)F.background(ctx,room,ambientTime,id,p);
     if(id==='kochen')window.MochiDinge.fridge(ctx,p,background);
     if(id==='licht'){
       ctx.fillStyle='rgba(23,28,58,'+(.34*(1-pose.signal))+')';ctx.fillRect(0,0,960,480);
@@ -75,6 +112,7 @@
     if(id==='waesche')H.laundry(ctx,p);
     if(id==='polieren')H.polish(ctx,p);
     window.MochiDinge[id]?.(ctx,p,background);
+    if(festive)F.foreground(ctx,id,p,pose,s);
   }
   function current(){
     if(!state.trip)return {id:state.id,time:state.t,x:state.x,y:state.y,move:{}};
@@ -117,6 +155,7 @@
     }
   }
   function status(){
+    freezeTour();tourStatus();
     const label=state.id==='mittagsschlaf'?'Mittagsschlaf bis '+dayClock.format(new Date(nap.until)).slice(-5)+' Uhr':
       today.night&&state.auto&&state.id==='schlafen'?'Nachtruhe bis 7 Uhr':M.activities[state.id].label;
     frame.classList.toggle('night',state.auto&&today.night&&sleeping());
@@ -124,11 +163,11 @@
     el('wake').hidden=!sleeping();el('auto').setAttribute('aria-pressed',String(state.auto));
     el('pause').setAttribute('aria-pressed',String(state.paused));el('pause').textContent=state.paused?'Weiter':'Pause';
     for(const [id,b] of buttons){
-      b.hidden=M.activities[id].group==='Alltag'&&!rooms[state.room].actions.includes(id);
+      b.hidden=M.activities[id].group==='Alltag'&&(!rooms[state.room].actions.includes(id)||(!festive&&!!M.activities[id].fest));
       b.setAttribute('aria-pressed',String(id===state.id));
     }
     for(const [room,b] of roomButtons)b.setAttribute('aria-pressed',String(room===state.room));
-    el('hint').textContent=rooms[state.room].hint;
+    el('hint').textContent=rooms[state.room].hint+(festive?' '+F.scenes[state.room].hint:'');
     const sky=window.MochiHimmel.current();el('weather').textContent=sky.label;el('weather').title=sky.source;
   }
   function snapshot(){
@@ -136,7 +175,7 @@
     return {room:state.room,id:state.id,x:Math.round(v.x+a.dx*depth(v.y)),y:Math.round(v.y),
       basisX:state.trip?.tx??state.x,basisY:state.trip?.ty??state.y,
       sekunden:state.t%M.activities[state.id].duration,
-      automatisch:state.auto,pausiert:state.paused,unterwegs:!!state.trip,schlafBis:state.id==='mittagsschlaf'?nap.until:0};
+      fest:festive,rundeBis:tourUntil,automatisch:state.auto,pausiert:state.paused,unterwegs:!!state.trip,schlafBis:state.id==='mittagsschlaf'?nap.until:0};
   }
   function publish(){window.dispatchEvent(new CustomEvent('mochi-szene',{detail:snapshot()}));}
   function roomFor(id){
@@ -147,8 +186,13 @@
     if(room==='schlafzimmer'&&id==='schlafen')return [474,312];
     return M.activities[id].spot;
   }
-  function start(id,{auto=false,target=null,quiet=false,instant=false,room=null,keepVoice=false,fortsetzen=null}={}){
+  function start(id,{auto=false,target=null,quiet=false,instant=false,room=null,keepVoice=false,fortsetzen=null,rundeBis=0,station=false}={}){
     if(!Object.hasOwn(M.activities,id)||room&&!Object.hasOwn(rooms,room))return false;
+    const activity=M.activities[id];
+    if(activity.fest&&(!festive||room&&room!==activity.room))return false;
+    if(!keepVoice&&(!auto||id==='schlafen'||id==='mittagsschlaf'))stopTour();
+    // A native conversation may reopen the browser in a new page.
+    if(auto&&festive&&!today.night&&rundeBis>Date.now()&&rundeBis<=Date.now()+1800000)tourUntil=rundeBis;
     stopSequence(keepVoice);if(!keepVoice)voice=null;afterWake=null;
     if(state.id==='mittagsschlaf'&&id!=='mittagsschlaf'&&nap.until){nap.until=0;save('mittag',nap);}
     if(id==='mittagsschlaf'&&nap.until<=Date.now()){
@@ -159,13 +203,14 @@
     state.blend=instant||changed||media.matches?null:{pose:pre,age:0};
     state.trip=null;state.t=0;state.id=id;state.auto=auto;state.room=dest;state.paused=media.matches;
     if(changed){
-      background.alt=rooms[dest].alt;background.src='assets/haus/'+dest+'.webp';
+      decorate();background.src='assets/haus/'+dest+'.webp';
       state.x=322;state.y=399;
       frame.classList.toggle('arriving',!background.complete);
     }
     const spot=target||spotFor(id,dest)||[state.x,state.y];
     const distance=Math.hypot(spot[0]-state.x,spot[1]-state.y), duration=M.activities[id].duration;
-    state.hold=duration*(1+Math.floor(Math.random()*3));
+    state.chime=station||!auto;
+    state.hold=duration*(activity.fest?1:1+Math.floor(Math.random()*3));
     if(instant||media.matches||distance<=9||fortsetzen!==null){
       [state.x,state.y]=spot;
       if(Number.isFinite(fortsetzen))state.t=M.clamp(fortsetzen,0,duration-.001);
@@ -181,11 +226,29 @@
     for(let i=list.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[list[i],list[j]]=[list[j],list[i]];}
     return list;
   }
-  function nextDaily(){
+  function nextDaily(firstRoom=null){
     if(today.night&&Date.now()>=nightGrace){start('schlafen',{room:'schlafzimmer',auto:true});return;}
     if(!nap.taken&&today.minutes>=nap.at&&today.minutes<900){start('mittagsschlaf',{auto:true,room:'schlafzimmer'});return;}
+    if(tourUntil){
+      if(!tourBag.length){
+        // Visit each room once per circuit, with a quiet everyday break between its two festive activities.
+        const order=shuffled(Object.keys(rooms));
+        if(firstRoom)order.unshift(...order.splice(order.indexOf(firstRoom),1));
+        else if(order[0]===state.room)order.push(order.shift());
+        for(const room of order){
+          const actions=rooms[room].actions;
+          const pair=shuffled(actions.filter(id=>M.activities[id].fest));
+          if(firstRoom==='winterstube'&&room===firstRoom&&state.id!=='baumschmuck'){
+            if(pair[0]!=='baumschmuck')pair.reverse();
+          }else if(pair[0]===state.id)pair.reverse();
+          const rest=shuffled(actions.filter(id=>!M.activities[id].fest&&!['schlafen','mittagsschlaf','ruhen'].includes(id)))[0];
+          tourBag.push(...[pair[0],rest,pair[1]].map(id=>({id,room})));
+        }
+      }
+      const next=tourBag.shift();start(next.id,{room:next.room,auto:true});return;
+    }
     if(!bag.length){
-      bag=shuffled(Object.keys(M.activities).filter(id=>M.activities[id].group==='Alltag'&&!['schlafen','mittagsschlaf'].includes(id)));
+      bag=shuffled(Object.keys(M.activities).filter(id=>M.activities[id].group==='Alltag'&&(festive||!M.activities[id].fest)&&!['schlafen','mittagsschlaf'].includes(id)));
       if(bag.at(-1)===state.id)[bag[0],bag[bag.length-1]]=[bag.at(-1),bag[0]];
     }
     const id=bag.pop();start(id,{auto:true,room:id==='ruhen'?'winterstube':null});
@@ -210,9 +273,19 @@
     const minute=Math.floor(Date.now()/60000);
     if(lastMinute!==minute){
       lastMinute=minute;const before=today.night;today=localDay();prepareDay();
+      if(season()!==festive){
+        festive=season();bag=[];stopTour();decorate();
+        if(!festive&&M.activities[state.id].fest)start('ruhen',{auto:state.auto,instant:true});
+      }
+      if(today.night)stopTour();
       if(before!==today.night&&state.auto&&!voice)resumeRoutine();
       else if(state.auto&&!voice&&!state.paused&&!sleeping()&&!nap.taken&&today.minutes>=nap.at&&today.minutes<900)nextDaily();
       status();if(state.paused)paint();
+    }
+    if(tourUntil&&!frozenAt){
+      if(Date.now()>=tourUntil){
+        stopTour();if(!voice)resumeRoutine();else tourStatus();
+      }else tourStatus();
     }
     if(state.id==='mittagsschlaf'&&Date.now()>=nap.until)
       start('strecken',{auto:state.auto,room:'schlafzimmer',quiet:true});
@@ -225,6 +298,11 @@
       if(q.elapsed>=q.duration){state.x=q.tx;state.y=q.ty;state.t=q.elapsed-q.duration;state.trip=null;status();publish();}
     }else{
       state.t+=dt;
+      if(festive&&sound&&!today.night&&!voice&&(state.chime||tourUntil)){
+        const duration=M.activities[state.id].duration;
+        const note=F.chime(state.id,(state.t-dt)/duration,state.t/duration);
+        if(note)playCue(note,.24);
+      }
       if(state.id==='kochen'&&state.t-dt<6.85&&state.t>=6.85&&!today.night)playCue('schneidebrett',.42);
       if(afterWake&&state.t>=M.activities.aufwachen.duration){finishWake();return;}
       if(state.auto&&!voice&&!sleeping()&&state.t>=state.hold)nextDaily();
@@ -236,6 +314,8 @@
     if(phase==='idle'){
       if(!voice)return;
       const back=voice;voice=null;
+      if(back.auto&&today.night&&Date.now()>=nightGrace&&!back.asleep){resumeRoutine();return;}
+      if(!festive&&M.activities[back.id].fest){start('ruhen',{auto:back.auto});return;}
       if(back.asleep){if(back.auto)nextDaily();else start('strecken',{room:'schlafzimmer'});}
       else start(back.id,{auto:back.auto,room:back.room,target:back.target,quiet:true,fortsetzen:back.elapsed});
       return;
@@ -281,7 +361,7 @@
     if(a.group==='Reaktion')continue;
     const b=document.createElement('button');b.type='button';b.textContent=a.label;
     b.addEventListener('click',()=>start(id,{auto:id==='mittagsschlaf'}));buttons.set(id,b);
-    el({Alltag:'daily',Assistenz:'assist',Planung:'planning'}[a.group]).append(b);
+    el(a.fest?'festive':{Alltag:'daily',Assistenz:'assist',Planung:'planning'}[a.group]).append(b);
   }
   const demo=document.createElement('button');demo.type='button';demo.textContent='Gespräch vorspielen';
   demo.addEventListener('click',previewConversation);el('assist').prepend(demo);
@@ -294,7 +374,13 @@
   soundStatus();
   function pause(){stopSequence();state.paused=!state.paused;if(!state.paused&&afterWake&&media.matches)finishWake();status();paint();syncFrames();}
   el('pause').addEventListener('click',pause);el('wake').addEventListener('click',()=>wake(null,true));
-  el('auto').addEventListener('click',()=>{if(state.auto){state.auto=false;status();publish();}else resumeRoutine();});
+  function toggleTour(){
+    if(tourUntil){stopTour();resumeRoutine();return;}
+    if(!festive||today.night||voice||sleeping())return;
+    tourUntil=Date.now()+30*60000;nextDaily(state.room);
+  }
+  for(const button of [el('tour'),el('tour-display')])button.addEventListener('click',toggleTour);
+  el('auto').addEventListener('click',()=>{if(state.auto){stopTour();state.auto=false;status();publish();}else resumeRoutine();});
   function reveal(){
     if(!document.body.classList.contains('immersive'))return;
     document.body.classList.add('show-tools');clearTimeout(hideTimeout);
@@ -309,9 +395,10 @@
   canvas.addEventListener('pointerdown',e=>{
     reveal();const box=canvas.getBoundingClientRect(),x=(e.clientX-box.left)*960/box.width,y=(e.clientY-box.top)*480/box.height;
     if(sleeping()&&Math.abs(x-state.x)<100&&y>=state.y-159&&y<=state.y+16){wake(null,true);return;}
-    const room=rooms[state.room],hit=room.stations.find(([,cx,cy,rx,ry,shape])=>shape==='rect'?
+    const room=rooms[state.room],stations=festive?[...F.scenes[state.room].stations,...room.stations]:room.stations;
+    const hit=stations.find(([,cx,cy,rx,ry,shape])=>shape==='rect'?
       Math.abs(x-cx)<=rx&&Math.abs(y-cy)<=ry:Math.hypot((x-cx)/rx,(y-cy)/ry)<=1);
-    if(hit)start(hit[0],{auto:state.auto});
+    if(hit)start(hit[0],{auto:state.auto,station:true});
     else if(y>=room.floor-35)start('ruhen',{auto:state.auto,target:[M.clamp(x,108,850),M.clamp(y,room.floor,455)]});
   });
   canvas.addEventListener('keydown',e=>{
@@ -331,15 +418,18 @@
     paint();
   });
   background.addEventListener('error',()=>{frame.classList.remove('arriving');el('status').textContent='Zimmerbild konnte nicht geladen werden.';});
+  decorate();
   if(query.has('display'))display(true);
   const initial=query.get('start');
-  if(initial&&Object.hasOwn(M.activities,initial)&&M.activities[initial].group!=='Reaktion'&&!(today.night&&query.has('display'))){
+  if(initial&&Object.hasOwn(M.activities,initial)&&(festive||!M.activities[initial].fest)&&M.activities[initial].group!=='Reaktion'&&!(today.night&&query.has('display'))){
     const daily=M.activities[initial].group==='Alltag';
     start(initial,{auto:daily,instant:true,quiet:true});
     if(!daily){
       const notice=new URLSearchParams(location.hash.slice(1)).get('text');caption(notice?.slice(0,120)||M.activities[initial].label);
       sceneTimer=setTimeout(()=>resumeRoutine(),7000);
     }
+  }else if(!initial&&query.get('runde')==='30'&&festive&&!today.night&&!(nap.until>Date.now())){
+    toggleTour();
   }else resumeRoutine(true);
   setInterval(checkTime,1000);
   window.MochiZimmer={spiele:start,zeichne:drawRoom,status:snapshot,gespraech:voicePhase,wecken:()=>wake(null,true),

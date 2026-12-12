@@ -4,6 +4,14 @@ Dieses Setup richtet Mochis animiertes Zimmer auf dem eigenen Home Assistant ein
 
 **Privater Testumfang:** ein Echo Show 5 der ersten Generation (2019, H23K37, `checkers`) mit älterer Ausgangsfirmware und TECHO5 v1.6.66. Die genaue ursprüngliche Fire-OS-Version ist unbestätigt. Das öffentliche Setup ist eine Vorabversion. Für andere Geräte und Firmwarestände liegt kein privater Hardwaretest vor.
 
+## Weihnachten im Haus
+
+Vom ersten Advent bis einschließlich 6. Januar nach Berliner Zeit ist das Haus geschmückt. Zwölf saisonale Tätigkeiten ergänzen den Alltag. Tippe auf den Weihnachtsbaum oder die Geschenke, das Lebkuchenhaus oder die Orangenscheiben, die Kerzen oder den Badkranz, die Papiersterne oder die Schneekugel, die Strümpfe oder die rote Schleife links im Waschraum, die Dachpakete oder den Kranz am Auto.
+
+Mit **Weihnachtsrunde · 30 Min.** besucht Mochi tagsüber alle sechs Zimmer. In der Raumansicht blendet ein Tipp die Schaltfläche ein. Pause hält die Restzeit an. Eine einzeln gewählte Tätigkeit über ihre Schaltfläche, der Mittagsschlaf und die Nachtruhe beenden die Runde. Nach 30 Minuten setzt Mochi den automatischen Alltag fort.
+
+Für die Live-Ansicht mit saisonalem Gesprächskontext gehören Anzeige und Echtzeitstimme ab Version 0.2.3 zusammen. Die gespeicherte Zimmeradresse kann bleiben. Zum Testen lassen sich `fest=an` oder `fest=aus` als URL-Parameter ergänzen. `?fest=an&runde=30` öffnet die Weihnachtsrunde tagsüber auch außerhalb der Saison.
+
 ## 1. TECHO5 koppeln
 
 Vorausgesetzt sind ein laufendes TECHO5 auf dem Echo und ein eigener Home Assistant. Für alle enthaltenen Blaupausen verwende Home Assistant ab 2026.12. Die Gesamtinstallation ab Amazon-Firmware ist geräteabhängig und kann Gerätedaten löschen. Prüfe Modell und Kompatibilität beim TECHO5-Projekt. Der Mochi-Installer beginnt auf dem laufenden TECHO5. [TECHO5](https://github.com/HuskerMinion/techo5)
@@ -16,7 +24,7 @@ Vorausgesetzt sind ein laufendes TECHO5 auf dem Echo und ein eigener Home Assist
 
 **Home Assistant OS, amd64 oder aarch64.** Füge das HeyMochi-App-Repository über den Button hinzu. Öffne im App-Store **HeyMochi Setup**, wähle **Installieren** und dann **Starten**. Die App fragt die Modellkennung und den Verbindungszustand des ESPHome-Satelliten über die lokale Home-Assistant-API ab. Erst bei erreichbarem Echo installiert sie Zimmer und Blaupausen. Ein erfolgreich beendeter Lauf erscheint als gestoppte App. Das Ergebnis steht im App-Protokoll. [Repository in Home Assistant hinzufügen](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fbitvive%2FHeyMochi)
 
-**Home Assistant Container oder Installation per Skript.** Lade das Setup-ZIP und seine Prüfsumme herunter. Mit `shasum -a 256 -c HeyMochi-Setup.zip.sha256` im Download-Ordner prüfen und das ZIP entpacken. Starte im entpackten Ordner auf Linux, macOS oder WSL mit Python ab 3.9 folgendes Kommando. Ersetze den Pfad durch den Konfigurationsordner, der die Datei `configuration.yaml` deiner laufenden Instanz enthält. [Setup-Download](https://github.com/bitvive/HeyMochi/releases/tag/setup-v0.4.0)
+**Home Assistant Container oder Installation per Skript.** Lade das Setup-ZIP und seine Prüfsumme herunter. Mit `shasum -a 256 -c HeyMochi-Setup.zip.sha256` im Download-Ordner prüfen und das ZIP entpacken. Starte im entpackten Ordner auf Linux, macOS oder WSL mit Python ab 3.9 folgendes Kommando. Ersetze den Pfad durch den Konfigurationsordner, der die Datei `configuration.yaml` deiner laufenden Instanz enthält. [Setup-Releases](https://github.com/bitvive/HeyMochi/releases)
 
 ```sh
 python3 install.py --config /pfad/zur/ha-konfiguration --ha-url http://127.0.0.1:8123

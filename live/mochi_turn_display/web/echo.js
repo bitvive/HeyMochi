@@ -37,7 +37,7 @@
           const asleep=['schlafen','mittagsschlaf'].includes(back.id);
           if(asleep&&value.phase==='idle')room.nachWeckruf(back.automatisch);
           else room.spiele(back.id,{auto:back.automatisch,room:back.room,target:[back.basisX,back.basisY],
-            fortsetzen:back.sekunden,instant:true,quiet:true});
+            fortsetzen:back.sekunden,rundeBis:back.rundeBis,instant:true,quiet:true});
         }
         if(phase!==value.phase){phase=value.phase;room.gespraech(phase);}
         if(controller&&back?.turn&&value.phase==='idle'&&handled!==back.turn){
