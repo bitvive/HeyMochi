@@ -6,23 +6,31 @@
   const room=window.MochiZimmer;
   const controller=query.has('display');
   const version=document.querySelector('meta[name="mochi-display-version"]')?.content;
-  let revision=-1,phase=null,skyAt=null,stopped=false,abort,ready=false;
+  let phase=null,skyAt=null,generation=0,abort,ready=false;
   let handled=0;try{handled=Number(localStorage.getItem('mochi-gespraech'))||0;}catch{}
   function publish(){
     if(!controller||!ready||phase!=='idle')return;
-    const scene=room.status();
+    const scene=room.liveStatus();
     if(!['Alltag','Reaktion'].includes(window.Mochi.activities[scene.id].group))return;
     scene.shade=Math.round((1-window.MochiHimmel.current().day)*4);
     fetch('haus/szene',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(scene),
       keepalive:true}).catch(()=>{});
   }
   async function watch(){
-    while(!stopped){
-      abort=new AbortController();
+    const active=++generation;
+    let revision=-1;
+    while(active===generation){
+      const request=new AbortController();
+      abort=request;
+      // The display answers after at most 25 s even without new events.
+      // Also bound the response body read if the Wi-Fi link goes silent.
+      const deadline=setTimeout(()=>request.abort(),35000);
       try{
-        const r=await fetch('haus/ereignisse?since='+revision,{signal:abort.signal,cache:'no-store'});
+        const r=await fetch('haus/ereignisse?since='+revision,{signal:request.signal,cache:'no-store'});
         if(!r.ok)throw Error();
-        const value=await r.json();revision=value.rev;
+        const value=await r.json();
+        if(active!==generation)return;
+        revision=value.rev;
         if(value.phase==='idle' && version && value.display_version && value.display_version!==version){
           const next=new URL(location.href);
           if(next.searchParams.get('mochi_version')!==value.display_version){
@@ -31,29 +39,36 @@
             return;
           }
         }
+        // Applying a snapshot can itself emit mochi-szene. Send only the
+        // final state, once the activity and conversation phase agree.
+        ready=false;
         if(value.sky?.at!==skyAt){room.wetter(value.sky);skyAt=value.sky?.at;}
         const back=value.resume, missed=back?.turn>handled && Date.now()-back.turn<600000;
         if(phase===null&&missed&&controller&&!query.has('start')&&back.room&&back.id){
           const asleep=['schlafen','mittagsschlaf'].includes(back.id);
           if(asleep&&value.phase==='idle')room.nachWeckruf(back.automatisch);
-          else room.spiele(back.id,{auto:back.automatisch,room:back.room,target:[back.basisX,back.basisY],
-            fortsetzen:back.sekunden,rundeBis:back.rundeBis,instant:true,quiet:true});
+          else room.returnToVisit(back);
         }
         if(phase!==value.phase){phase=value.phase;room.gespraech(phase);}
         if(controller&&back?.turn&&value.phase==='idle'&&handled!==back.turn){
           handled=back.turn;try{localStorage.setItem('mochi-gespraech',String(handled));}catch{}
         }
-        if(!ready||phase==='idle'){ready=true;publish();}
+        ready=true;
+        publish();
       }catch{
-        if(stopped)return;
-        // A restart drops an active turn. Recover when a fresh snapshot arrives.
+        if(active!==generation)return;
+        // A restart can reuse the previous revision. Always request a full
+        // snapshot before long-polling the new process.
+        revision=-1;
         await new Promise(resolve=>setTimeout(resolve,3000));
+      }finally{
+        clearTimeout(deadline);
       }
     }
   }
   window.addEventListener('mochi-szene',publish);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)publish();});
-  window.addEventListener('pagehide',()=>{publish();stopped=true;abort?.abort();});
-  window.addEventListener('pageshow',e=>{if(e.persisted){stopped=false;watch();}});
+  window.addEventListener('pagehide',()=>{publish();ready=false;generation++;abort?.abort();});
+  window.addEventListener('pageshow',e=>{if(e.persisted)watch();});
   watch();
 })();

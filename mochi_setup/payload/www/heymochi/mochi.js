@@ -15,12 +15,14 @@
   function blink(t, center, width = .20) {
     return ease(Math.abs(t-center)/(width*.5));
   }
+  const hopScale=[[0,1],[.14,.875],[.245,1.115],[.45,1.005],[.705,1.075],[.79,.835],[.91,1.028],[1,1]];
   function hop(t) {
-    const air = clamp((t-.18)/.57);
+    const air = clamp((t-.17)/.565);
     return {
-      progress: ease(air),
+      // Move most of the distance in free flight. Smooth the contact at both ends.
+      progress: .68*air+.32*ease(air),
       lift: 4*air*(1-air),
-      stretch: keys(t, [[0,1],[.14,.86],[.23,1.14],[.46,1.015],[.69,1.09],[.78,.79],[.89,1.045],[1,1]])
+      stretch: keys(t,hopScale)
     };
   }
   // Coordinates use the Echo Show 5's 960 × 480 room.
@@ -57,18 +59,38 @@
   const assets = {};
   const files = {body:'koerper',left:'auge-links',right:'auge-rechts',tea:'teeschale',
     book:'buch',cushion:'kissen',table:'teetisch'};
-  async function loadImage(name) {
-    const url='assets/haus/'+files[name]+'.webp';
-    for(let attempt=0;attempt<3;attempt++){
-      if(attempt)await new Promise(resolve=>setTimeout(resolve,300*attempt));
-      const img=new Image();
-      const loaded=new Promise(resolve=>{
-        img.onload=()=>resolve(true);img.onerror=()=>resolve(false);
-      });
-      img.src=attempt?url+'?versuch='+attempt:url;
-      if(await loaded){assets[name]=img;return;}
+  function loadAsset(img,file,ready,failed) {
+    const url='assets/haus/'+file+'.webp';
+    let attempt=0;
+    function loaded(){
+      img.onload=img.onerror=null;
+      ready?.();
     }
-    throw new Error('Bild konnte nicht geladen werden: '+url);
+    function retry(){
+      img.onerror=null;
+      if(++attempt>2){
+        img.onload=null;
+        failed?.(new Error('Bild konnte nicht geladen werden: '+url));
+        return;
+      }
+      setTimeout(()=>{
+        // A room switch reuses the same element. Never replace a newer room.
+        if(img.onload!==loaded)return;
+        img.onerror=retry;
+        img.src=url+'?versuch='+attempt;
+      },300*attempt);
+    }
+    img.onload=loaded;img.onerror=retry;
+    // The first background may already have loaded or failed before defer.
+    if(img.src&&img.getAttribute('src')===url){
+      if(img.complete){if(img.naturalWidth)loaded();else retry();}
+    }else img.src=url;
+  }
+  function loadImage(name) {
+    return new Promise((resolve,reject)=>{
+      const img=new Image();
+      loadAsset(img,files[name],()=>{assets[name]=img;resolve();},reject);
+    });
   }
   const actorReady=Promise.all(['body','left','right'].map(loadImage));
   const propsReady=Promise.allSettled(['tea','book','cushion','table'].map(loadImage));
@@ -79,12 +101,24 @@
       eyeH:1, eyeW:1, asym:0, lids:1, happy:false, cup:0, page:0, sparkle:0, signal:0};
     if(activities[id].pose){activities[id].pose(a,p);return a;}
     switch(id){
-      case 'ruhen':
-        a.gazeX=4*wave(p); a.lids=blink(t,3.55); break;
+      case 'ruhen': {
+        // A short glance, a longer fixation, then a look back. Breathing,
+        // head movement and the occasional double blink run on different clocks.
+        const beat=time%13.7;
+        const look=keys(beat,[[0,0],[1.3,0],[1.52,6],[3.3,6],[3.54,1],[6,1],[6.22,-7],
+          [8.52,-7],[8.72,-3],[10.4,-3],[10.62,3],[12.52,3],[12.86,0]]);
+        a.gazeX=look+.8*wave(time/4.7);
+        a.gazeY=2.2*wave(time/7.9)-3*ease(Math.abs(look)/7);
+        a.angle=1.65*wave((time-.4)/8.6)+.65*wave(time/5.2);
+        a.stretch+=.005*wave(time/3.7);
+        a.lids=blink(beat,3.43,.2)*blink(beat,8.64,.18)*blink(beat,8.94,.15)*blink(beat,12.7,.22);
+        break;
+      }
       case 'huepfen': {
         const part=p*2, u=part%1, dir=part<1?1:-1, h=hop(u);
         a.dx=(dir>0?h.progress:1-h.progress)*88; a.lift=h.lift*(dir>0?60:34);
-        a.stretch=h.stretch; a.angle=dir*h.lift*7; a.gazeX=dir*5*h.lift;
+        a.stretch=h.stretch; a.angle=dir*h.lift*7;
+        a.gazeX=dir*6*ease(u/.12)*(1-ease((u-.7)/.24));a.gazeY=-4*h.lift;
         a.lids=blink(u,.15,.13); break;
       }
       case 'schnee':
@@ -92,8 +126,8 @@
         a.gazeY=-9+3*wave(p); a.eyeH=1.05; a.lids=blink(t,4.35); break;
       case 'tee': {
         a.cup=keys(p,[[0,0],[.22,0],[.40,1],[.65,1],[.86,0],[1,0]]);
-        a.dx=8*a.cup; a.angle=7*a.cup; a.stretch-=.065*a.cup;
-        a.gazeX=9*(1-a.cup); a.gazeY=8; a.lids=1-a.cup; a.happy=true; break;
+        a.dx=7*a.cup; a.angle=5*a.cup+1.4*wave(p*4)*a.cup; a.stretch-=.055*a.cup;
+        a.gazeX=9*(1-a.cup); a.gazeY=8-5*a.cup; a.lids=1-a.cup; a.happy=true; break;
       }
       case 'lesen':
         a.gazeX=keys(p,[[0,-7],[.27,8],[.31,-7],[.55,8],[.62,-6],[.88,7],[1,-7]]);
@@ -126,10 +160,16 @@
         a.lift=12*fly; a.lids=blink(p,.45,.07); break;
       }
       case 'kochen': {
-        const path=keys(p,[[0,0],[.26,0],[.44,218],[.64,218],[.74,368],[.90,368],[1,0]]);
-        a.dx=path; a.gazeX=p<.28?-8:8; a.gazeY=-4;
-        const leg=p<.26||p>.44&&p<.64||p>.74&&p<.90?0:Math.sin(path*Math.PI/74);
-        a.lift=16*leg*leg; a.angle=3*leg; a.lids=blink(p,.56,.035); break;
+        // Keep the board clear of his eyes. The weight shifts with each chop.
+        const board=ease((p-.26)/.18),pot=ease((p-.64)/.10),back=ease((p-.90)/.10);
+        const chop=ease((p-.44)/.05)*(1-ease((p-.60)/.05)),strike=Math.abs(wave(p*21))*chop;
+        a.dx=144*board+212*pot-356*back;
+        a.gazeX=-8+16*(ease((p-.23)/.02)-ease((p-.865)/.026));
+        a.gazeY=-4+4*strike-4*pot*(1-back);
+        const leg=wave(board*1.5+pot*1.5+back*2);
+        a.lift=19*leg*leg;a.angle=3*leg+4*chop+2*strike;
+        a.stretch+=.038*leg*leg-.038*(chop-strike);
+        a.lids=blink(p,.24,.014)*blink(p,.56,.014)*blink(p,.872,.015);break;
       }
       case 'ruehren':
         a.angle=4+3*wave(p*3); a.gazeX=9; a.gazeY=-8+3*wave(p*3); a.lids=blink(p,.85,.06); break;
@@ -146,15 +186,18 @@
         a.happy=true; a.lids=(1-bounce.lift)*blink(p,.19,.04); break;
       }
       case 'zuhoeren':
-        a.angle=keys(p,[[0,0],[.16,-9],[.58,-7],[.8,-2],[1,0]]);
-        a.stretch=1+.06*Math.sin(Math.PI*p); a.eyeH=1.10; a.eyeW=1.05;
-        a.gazeY=-2; a.lids=blink(p,.84,.065); break;
+        a.angle=keys(p,[[0,0],[.075,-9],[.13,-6],[.58,-7],[.8,-2],[1,0]]);
+        a.stretch=1+.045*Math.sin(Math.PI*p)+.032*wave(p*2);
+        a.eyeH=1.10; a.eyeW=1.05;
+        a.gazeY=-2; a.lids=blink(p,.84,.058); break;
       case 'denken':
         a.angle=-4+4*wave(p); a.gazeX=keys(p,[[0,0],[.2,-9],[.52,-8],[.66,8],[.87,8],[1,0]]);
         a.gazeY=-6; a.eyeH=.88; a.asym=.14*Math.sin(Math.PI*p); a.lids=blink(p,.57,.07); break;
       case 'antworten':
-        a.stretch=1+.033*wave(p*3)+.014*wave(p*5); a.angle=2.2*wave(p*2);
-        a.gazeY=2*wave(p*3); a.eyeH=1+.055*wave(p*3); a.lids=blink(p,.76,.10); break;
+        a.syllable=(.5+.5*wave(p*11+.13*wave(p*3)))*(.55+.45*wave(p*2));
+        a.stretch=1+.023*wave(p*3)+.013*wave(p*5)+.028*a.syllable;
+        a.angle=2.2*wave(p*2)+.55*wave(p*5);
+        a.gazeY=2*wave(p*3); a.eyeH=1+.055*wave(p*3); a.lids=blink(p,.76,.065); break;
       case 'unklar':
         a.angle=-9+2*wave(p); a.gazeY=4; a.asym=.14; a.lids=blink(p,.72,.10); break;
       case 'licht':
@@ -184,13 +227,19 @@
   }
   function eye(c, img, x, y, openness, a) {
     c.save(); c.translate(x+a.gazeX, y+a.gazeY+12*(1-openness));
-    if(openness<.22){
-      const curve=a.happy?-11:5, blend=1-clamp(openness/.22);
-      c.strokeStyle='#141019'; c.lineCap='round'; c.lineWidth=3.0+1.1*blend;
-      c.beginPath(); c.moveTo(-20,1); c.quadraticCurveTo(0,curve*blend,20,1); c.stroke();
-    }else{
+    // Narrow the painted iris into the lid instead of swapping it for a line.
+    const ink=1-ease((openness-.065)/.19);
+    const alpha=c.globalAlpha;
+    if(ink<1){
+      c.globalAlpha=alpha*(1-ink);
       const w=54*a.eyeW, h=54*openness;
       c.drawImage(img,-w/2,-h/2,w,h);
+    }
+    if(ink>0){
+      c.globalAlpha=alpha*ink;
+      const curve=5-16*Number(a.happy), blend=1-clamp(openness/.22);
+      c.strokeStyle='#141019'; c.lineCap='round'; c.lineWidth=3.0+1.1*blend;
+      c.beginPath(); c.moveTo(-20,1); c.quadraticCurveTo(0,curve*blend,20,1); c.stroke();
     }
     c.restore();
   }
@@ -229,8 +278,9 @@
   }
   function teaTable(c,t,lift=0) {
     object(c,assets.table,99,10,126);
-    const x=99-50*lift, y=-29-37*lift;
-    object(c,assets.tea,x,y,49); steam(c,x-4,y-53,t);
+    const x=99-64*lift, y=-29-24*lift-8*Math.sin(lift*Math.PI);
+    c.save();c.translate(x,y);c.rotate(-.16*lift);
+    object(c,assets.tea,0,0,49); steam(c,-4,-53,t);c.restore();
   }
   function sleepLetters(c,p) {
     c.save(); c.textAlign='center'; c.lineJoin='round';
@@ -238,9 +288,10 @@
       const u=(p+i/3)%1;
       c.save(); c.translate(48+48*u+4*wave(u),-150-70*u); c.rotate(.10+.12*wave(u));
       c.globalAlpha*=.92*Math.pow(Math.sin(Math.PI*u),.65);
-      c.font='bold '+Math.round(13+14*u)+'px Georgia, serif';
+      c.scale((13+14*u)/24,(13+14*u)/24);
+      c.font='bold 24px Georgia, serif';
       c.strokeStyle='#514356'; c.lineWidth=2.8; c.fillStyle='#ffedcd';
-      const letter=u<.45?'z':'Z'; c.strokeText(letter,0,0); c.fillText(letter,0,0);
+      const letter=i===1?'z':'Z'; c.strokeText(letter,0,0); c.fillText(letter,0,0);
       c.restore();
     }
     c.restore();
@@ -261,7 +312,7 @@
       glint(c,2,-3,5+2*wave(p),.95);
     }else{
       c.strokeRect(-20,-2,11,11);
-      const progress=ease((p-.18)/.47);
+      const progress=ease((p-.18)/.47)*(1-ease((p-.88)/.12));
       c.strokeStyle='#588370'; c.lineWidth=3.5; c.beginPath();
       if(id==='abhaken'){
         c.moveTo(-21,2); c.lineTo(-21+6*clamp(progress*3),2+7*clamp(progress*3));
@@ -278,11 +329,12 @@
     }
     c.restore();
   }
-  function speechMarks(c,id,p) {
+  function speechMarks(c,id,p,syllable) {
     c.save(); c.strokeStyle='#f9e3b9'; c.lineCap='round';
+    const alpha=c.globalAlpha;
     for(let i=0;i<3;i++){
-      const pulse=.5+.5*wave(p*(id==='antworten'?3:1)-i*.18);
-      c.globalAlpha=.5+.45*pulse;
+      const pulse=id==='antworten'?.32+.32*wave(p*7-i*.18)+.36*syllable:.5+.5*wave(p-i*.18);
+      c.globalAlpha=alpha*(.5+.45*pulse);
       const x=88+i*9, y=-135-i*2;
       c.beginPath(); c.moveTo(x,y); c.lineTo(x,y-5-pulse*(id==='antworten'?17:8));
       c.lineWidth=6; c.strokeStyle='#796050'; c.stroke();
@@ -295,30 +347,33 @@
     const sy=a.stretch*(movement.stretch||1);
     const sx=1/Math.sqrt(sy);
     const propVisibility=movement.propVisibility??1;
-    c.save(); c.translate(a.dx,0);
     const onCushion=id==='schlafen' && !movement.onFuton;
-    if(onCushion)object(c,assets.cushion,0,6,180,propVisibility);
-    const padding=onCushion?14:0;
-    c.save(); c.translate(0,-lift-padding); c.rotate((a.angle+(movement.angle||0))*Math.PI/180);
+    if(onCushion)object(c,assets.cushion,0,6,180);
+    const padding=movement.padding??(onCushion?14:0);
+    c.save(); c.translate(a.dx,-lift-padding); c.rotate((a.angle+(movement.angle||0))*Math.PI/180);
     c.scale(sx,sy);
     c.drawImage(assets.body,-100,-186.7,200,186.7);
     eye(c,assets.left,-39.1,-124.4,a.lids*(a.eyeH+a.asym),a);
     eye(c,assets.right,39.7,-124.4,a.lids*(a.eyeH-a.asym),a);
     c.restore();
-    c.save(); c.globalAlpha*=propVisibility;
+    if(propVisibility>0)accessory(c,id,time,a,propVisibility,movement.clock);
+  }
+  function accessory(c,id,time,a,opacity,clockTime) {
+    c.save(); c.globalAlpha*=opacity;
     const p=(time%activities[id].duration)/activities[id].duration;
     if(id==='tee'){
-      teaTable(c,time,a.cup);
+      teaTable(c,clockTime??time,a.cup);
     }else if(id==='schlafen'||id==='mittagsschlaf'){
       sleepLetters(c,p);
     }else if(id==='antworten'||id==='zuhoeren'){
-      speechMarks(c,id,p);
+      speechMarks(c,id,p,a.syllable);
     }else if(activities[id].group==='Planung'){
       planner(c,id,p);
     }else if(id==='lesen'){
       object(c,assets.book,12,10,124);
       if(a.page>0 && a.page<1){
         const edge=12+49*Math.cos(Math.PI*a.page), top=28*Math.sin(Math.PI*a.page);
+        c.globalAlpha*=ease(a.page*9)*ease((1-a.page)*9);
         c.fillStyle='#f1d8ae'; c.strokeStyle='#9e7958'; c.lineWidth=.9;
         c.beginPath(); c.moveTo(12,1); c.quadraticCurveTo((12+edge)/2,-7-top,edge,-5-top);
         c.lineTo(edge-4,-23-top*.77); c.quadraticCurveTo((12+edge)/2,-23-top*.6,12,-20); c.closePath(); c.fill(); c.stroke();
@@ -328,12 +383,12 @@
       glint(c,111,-128-a.sparkle*19,9*a.sparkle,a.sparkle);
       glint(c,-95,-169-a.sparkle*18,6*a.sparkle,a.sparkle);
     }else if(id==='licht' && a.signal>.01)glint(c,106,-140,9*a.signal,a.signal);
-    c.restore(); c.restore();
+    c.restore();
   }
-  function restingProp(c,id,t) {
+  function restingProp(c,id,t,cup=0) {
     if(id==='schlafen')object(c,assets.cushion,0,6,180);
     if(id==='lesen')object(c,assets.book,12,10,124);
-    if(id==='tee')teaTable(c,t);
+    if(id==='tee')teaTable(c,t,cup);
   }
-  window.Mochi = {activities,ready,actorReady,pose,hop,actor,restingProp,ease,clamp};
+  window.Mochi = {activities,ready,actorReady,loadAsset,pose,hop,actor,accessory,restingProp,ease,clamp};
 })();

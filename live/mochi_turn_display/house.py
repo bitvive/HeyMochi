@@ -11,7 +11,8 @@ import socket
 import time
 
 from aiohttp import ClientError, ClientSession, ClientTimeout, web
-from PIL import Image, ImageDraw
+from PIL import Image
+import animation
 
 WEB = Path(__file__).parent / "web"
 DISPLAY_VERSION = (WEB / "version.txt").read_text().strip()
@@ -20,22 +21,31 @@ SHARED = Path("/share/mochi")
 ROOMS = {"winterstube", "schlafzimmer", "bad", "garage", "waschraum", "kueche"}
 DAILY = {"kochen","ruehren","waesche","socken","baden","yuzu","polieren","sterne","strecken",
          "origami","tee","lesen","schnee","ruhen","huepfen","schlafen","mittagsschlaf","aufwachen"}
-# When a live turn takes over, cross-fade from the nearest existing body pose.
-FESTIVE = {
-    "baumschmuck":"schnee", "einpacken":"origami", "zimtsterne":"kochen", "kakao":"ruhen",
-    "lichterschiff":"baden", "schneeblasen":"yuzu", "sternenlicht":"sterne", "schneekugel":"sterne",
-    "stiefel":"socken", "muetze":"ruhen", "beladen":"huepfen", "glocken":"polieren",
-}
-DAILY.update(FESTIVE)
-PHASE = {"idle":"idle","listening":"listening","processing":"thinking","responding":"replying","done":"done"}
-COUNTS = {"idle":1,"listening":12,"thinking":12,"replying":10,"done":8,"wake":5}
-TILE_W, TILE_H = 226, 228
+DAILY.update({"baumschmuck","einpacken","zimtsterne","kakao","lichterschiff","schneeblasen",
+              "sternenlicht","schneekugel","stiefel","muetze","beladen","glocken"})
+TILE_W, TILE_H = 226, 256
 
 
 def jpeg(im):
     stream = io.BytesIO()
     im.convert("RGB").save(stream, "JPEG", quality=86)
     return stream.getvalue()
+
+
+FURNITURE = (("kissen",139,377,143,372),("buch",263,424,110,415),
+             ("teetisch",806,423,110,414),("teeschale",806,389,43,414))
+
+
+@lru_cache(maxsize=20)
+def furniture(name, width, shade):
+    with Image.open(WEB/"assets/haus"/(name+".webp")) as source:
+        prop = source.convert("RGBA").resize((width,round(width*source.height/source.width)),
+                                             Image.Resampling.LANCZOS)
+    if shade:
+        tint = Image.new("RGBA",prop.size,(25,32,63,0))
+        tint.putalpha(prop.getchannel("A"))
+        prop = Image.blend(prop,tint,shade*.055)
+    return prop
 
 
 @lru_cache(maxsize=3)
@@ -46,20 +56,24 @@ def backdrop(room, shade, festive=False):
             layer = decor.convert("RGBA")
             image.paste(layer, (0,0), layer)
     if room == "winterstube":
-        for name, x, y, width in (("kissen",139,377,143),("buch",263,424,110),
-                                  ("teetisch",806,423,110),("teeschale",806,389,43)):
-            with Image.open(WEB / "assets/haus" / (name+".webp")) as prop:
-                prop = prop.convert("RGBA").resize((width,round(width*prop.height/prop.width)),Image.Resampling.LANCZOS)
-                image.paste(prop,(x-width//2,y-prop.height),prop)
+        for name, x, y, width, _ in FURNITURE:
+            prop = furniture(name,width,0)
+            image.paste(prop,(x-width//2,y-prop.height),prop)
     if shade:
         image = Image.blend(image, Image.new("RGB",image.size,(25,32,63)),shade*.055)
     return image, jpeg(image)
 
 
-@lru_cache(maxsize=64)
-def sprite(name):
-    with Image.open(SPRITES / name) as im:
-        return im.convert("RGBA")
+@lru_cache(maxsize=1)
+def fallback():
+    with Image.open(Path(__file__).parent / "frames/room.jpg") as room:
+        return room.convert("RGB").crop((300,24,660,384))
+
+
+def prepare_room(room, shade, festive):
+    backdrop(room, shade, festive)
+    for name in ("koerper", "auge-links", "auge-rechts"):
+        animation.layer(WEB / "assets/haus", name)
 
 
 class House:
@@ -73,6 +87,11 @@ class House:
         self.realtime = False
         self.beats = deque(maxlen=400)
         self.energy = 0
+        self.envelope = 0
+        self.beat_at = self.level_at = 0
+        self.previous = None
+        self.prepared = None
+        self.preparing = asyncio.Lock()
         self.turn_scene = {}
         self.woken = 0
         self.turn_at = 0
@@ -87,21 +106,32 @@ class House:
 
     def before_phase(self, phase):
         old = self.display.phase
+        now = time.monotonic()
+        self.previous = self.pose(old, now)
         if phase in ("processing","responding","listening") and old in ("idle","done"):
-            self.turn_scene = dict(self.scene) if time.time()-self.scene.get("at",0)<120 else {}
-            self.turn_at = time.monotonic()
+            # Match the voice relay when a sleeping browser stops sending
+            # updates. Only a scheduled nap has a known end time.
+            wall = time.time()
+            age = wall - self.scene.get("at", 0)
+            napping = (self.scene.get("id") == "mittagsschlaf" and
+                       0 <= age < 3605 and self.scene.get("schlafBis", 0) > wall * 1000)
+            self.turn_scene = dict(self.scene) if 0 <= age < 120 or napping else {}
+            self.turn_at = now
+            self.previous = animation.takeover(self.turn_scene, wall)
             self.woken = self.turn_at if self.turn_scene.get("id") in ("schlafen","mittagsschlaf") else 0
             self.resume = {**self.turn_scene, "turn":time.time_ns()//1000000}
         if phase != "responding":
             self.beats.clear()
-            self.energy = 0
+            self.energy = self.envelope = 0
+            self.beat_at = 0
+        self.level_at = now
         self.notify()
 
     def cue(self, data):
         now = time.monotonic()
         self.last_packet = now
         phase = data.get("phase")
-        if phase in PHASE:
+        if phase in animation.ACTIONS:
             if phase == "idle" and self.realtime and self.turn_scene:
                 self.finished_turn = self.resume["turn"]
                 self.return_requested.set()
@@ -113,9 +143,15 @@ class House:
                 self.beats.append((at,max(0,min(data["beat"],1))))
 
     def clock(self):
-        while self.beats and self.beats[0][0] <= time.monotonic():
-            _, self.energy = self.beats.popleft()
-        if self.realtime and time.monotonic()-self.last_packet>610:
+        now = time.monotonic()
+        while self.beats and self.beats[0][0] <= now:
+            self.beat_at, self.energy = self.beats.popleft()
+        # Smooth attacks and releases in real time, independently of client count.
+        target = self.energy if now-self.beat_at < .17 else 0
+        tau = .035 if target > self.envelope else .11
+        self.envelope += (target-self.envelope)*(1-math.exp(-max(0,now-self.level_at)/tau))
+        self.level_at = now
+        if self.realtime and now-self.last_packet>610:
             self.realtime=False
             self.display.select("idle")
 
@@ -189,6 +225,20 @@ class House:
                 pass
         return web.json_response(self.public(), headers={"Cache-Control":"no-store"})
 
+    async def prepare(self):
+        # A room report arrives ahead of the next conversation. Decode once,
+        # outside the event loop, and coalesce bursts of room selections.
+        async with self.preparing:
+            if not self.scene or self.display.phase != "idle":
+                return
+            key = (self.scene["room"], self.scene.get("shade",0), self.scene.get("fest",False))
+            if key != self.prepared:
+                try:
+                    await asyncio.to_thread(prepare_room, *key)
+                except OSError:
+                    return
+                self.prepared = key
+
     async def snapshot(self, request):
         # Only the display page on this origin can publish a scene using browser credentials.
         if request.headers.get("Origin") != f"{request.scheme}://{request.host}" or request.content_type!="application/json":
@@ -204,6 +254,7 @@ class House:
                   "basisY":max(255,min(458,int(scene.get("basisY",scene["y"])))),
                   "sekunden":max(0,min(16,float(scene.get("sekunden",0)))),
                   "y":max(255,min(458,int(scene["y"]))),"schlafBis":max(0,min((now+3605)*1000,float(scene.get("schlafBis",0)))),
+                  "pausiert":scene.get("pausiert") is True,"unterwegs":scene.get("unterwegs") is True,
                   "automatisch":scene.get("automatisch") is True, "shade":max(0,min(4,int(scene.get("shade",0)))),"at":now}
         except (ValueError,TypeError,KeyError,OverflowError):
             raise web.HTTPBadRequest() from None
@@ -212,36 +263,40 @@ class House:
             tmp=SHARED / "szene.tmp"
             tmp.write_text(json.dumps(data))
             tmp.replace(SHARED / "szene.json")
+            await self.prepare()
         return web.Response(status=204)
 
-    def tile(self,phase,n):
-        scene=self.turn_scene
-        bg,_=backdrop(scene["room"],scene.get("shade",0),scene.get("fest",False))
-        x,y=scene["x"],scene["y"]
-        scale=(.67+max(0,min(1,(y-315)/147))*.32)/.94
-        size=round(256*scale)
-        left=max(0,min(960-TILE_W,x-TILE_W//2))
-        top=max(0,min(480-TILE_H,y-TILE_H+14))
-        tile=bg.crop((left,top,left+TILE_W,top+TILE_H))
-        tx,ty=x-left,y-top
-        draw=ImageDraw.Draw(tile,"RGBA")
-        draw.ellipse((tx-57*scale,ty-4*scale,tx+57*scale,ty+6*scale),fill=(59,40,40,54))
-        tag=PHASE[phase]
-        if phase=="listening" and self.woken and time.monotonic()-self.woken<1.1:
-            tag="wake"
-            n=int((time.monotonic()-self.woken)*4.5)
-        if tag=="idle":
-            name="pose-ruhen.png"
+    def pose(self, phase, now):
+        elapsed = max(0, now-self.display.since)
+        waking = bool(self.woken and self.display.since-self.woken < .05)
+        return animation.phase_pose(phase, elapsed, self.previous, waking, self.envelope)
+
+    def tile(self, phase, n):
+        scene = self.turn_scene
+        if scene:
+            bg,_ = backdrop(scene["room"],scene.get("shade",0),scene.get("fest",False))
+            x,y = scene["x"],scene["y"]
+            scale = animation.depth(y)
+            left = max(0, min(960-TILE_W, x-TILE_W//2))
+            top = max(0, min(480-TILE_H, y-TILE_H+14))
+            tile = bg.crop((left,top,left+TILE_W,top+TILE_H))
         else:
-            name=f"{tag}_{n%COUNTS[tag]:02d}.png"
-        actor=sprite(name)
-        elapsed=time.monotonic()-self.turn_at
-        if 0<=elapsed<.32:
-            prior=sprite("pose-"+FESTIVE.get(scene["id"],scene["id"])+".png")
-            actor=Image.blend(prior,actor,elapsed/.32)
-        h=size+(round(6*self.energy) if phase=="responding" else 0)
-        actor=actor.resize((size,h),Image.Resampling.BILINEAR)
-        tile.paste(actor,(tx-round(127*scale),ty-round(235*h/256)),actor)
+            tile = fallback().copy()
+            left,top,x,y,scale = 300,24,480,350,1.3
+        now = time.monotonic()
+        pose = self.pose(phase, now)
+        water = scene.get("room") == "bad" and abs(x-649)<24 and y==312
+        cushion = scene.get("room") == "winterstube" and scene["id"]=="schlafen"
+        animation.render(tile,WEB/"assets/haus",x-left,y-top,scale,pose,phase,
+                         max(0,now-self.display.since),self.envelope,water,cushion)
+        # Match the browser's depth order. At the reading spot the open book
+        # and at the tea spot the cup should remain in front during the turn.
+        if scene.get("room") == "winterstube":
+            for name, px, py, width, ground in FURNITURE:
+                if y>ground or (name=="kissen" and y==ground) or abs(px-x)>width/2+120:
+                    continue
+                prop = furniture(name,width,scene.get("shade",0))
+                tile.paste(prop,(px-left-width//2,py-top-prop.height),prop)
         return left,top,jpeg(tile)
 
     def app(self):

@@ -1,8 +1,10 @@
 """Build the portable setup from the reviewed file list, with reproducible ZIP metadata."""
 import argparse
 import hashlib
+import json
 from pathlib import Path
 import re
+import subprocess
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 REPO = Path(__file__).resolve().parents[1]
@@ -79,9 +81,20 @@ def build(out, refresh):
     for name in ("device.py", "install.py", "payload.sha256", "DOCS.md"):
         content[name] = (APP / name).read_bytes()
     live = REPO / "live"
+    # Keep the native turn renderer in step with the browser. Node is needed
+    # only to regenerate motion data after changing the animation sources.
+    poses = live / "mochi_turn_display/poses.json"
+    digest = hashlib.sha256()
+    for name in ("mochi.js", "haus.js", "weihnachten.js"):
+        digest.update((web / name).read_bytes())
+    if refresh:
+        generated_file(poses, subprocess.check_output(
+            ["node", str(REPO / "scripts/turn-poses.cjs"), str(web)]), True)
+    if json.loads(poses.read_text())["source"] != digest.hexdigest():
+        raise ValueError("Regenerate the display poses with --refresh")
     for app in ("mochi_realtime", "mochi_turn_display"):
         base = "live/addons/" + app + "/"
-        for name in ("config.yaml", "CHANGELOG.md", "Dockerfile", "server.py", *(("motion.py", "speech_level.py") if app == "mochi_realtime" else ("house.py",))):
+        for name in ("config.yaml", "CHANGELOG.md", "Dockerfile", "server.py", *(("motion.py", "speech_level.py", "listening.py", "cues.json") if app == "mochi_realtime" else ("house.py", "animation.py", "poses.json"))):
             content[base + name] = (live / app / name).read_bytes()
     base = "live/addons/mochi_turn_display/"
     display = live / "mochi_turn_display"

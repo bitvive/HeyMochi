@@ -1,5 +1,5 @@
 FROM python:3.13-alpine
-RUN apk add --no-cache openssl && pip install --no-cache-dir aiohttp==3.13.3
+RUN apk add --no-cache openssl && pip install --no-cache-dir aiohttp==3.13.3 webrtcvad-wheels==2.0.14.post1
 WORKDIR /mochi
-COPY server.py speech_level.py motion.py .
+COPY cues.json listening.py server.py speech_level.py motion.py .
 CMD ["python", "-u", "server.py"]

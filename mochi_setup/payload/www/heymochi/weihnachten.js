@@ -13,8 +13,15 @@
     if(fill){c.fillStyle=fill;c.fill();}
     if(line){c.lineWidth=width;c.strokeStyle=line;c.stroke();}
   }
+  // The same snowflake, bow and parcel paths occur many times per frame.
+  // Only cache fixed geometry. Paths with moving coordinates are short-lived.
+  const paths=new Map();
   function path(c,d,fill,line,width=1){
-    const p=new Path2D(d);
+    let p=paths.get(d);
+    if(!p){
+      p=new Path2D(d);
+      if(paths.size<96&&!/\.\d{4}/.test(d))paths.set(d,p);
+    }
     if(fill){c.fillStyle=fill;c.fill(p);}
     if(line){c.lineWidth=width;c.strokeStyle=line;c.stroke(p);}
   }
@@ -28,11 +35,17 @@
     const g=c.createLinearGradient(0,y,0,y+h);
     colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v));return g;
   }
+  let halo;
   function glow(c,x,y,r,alpha=.5){
     if(alpha<=.001)return;
-    const g=c.createRadialGradient(x,y,0,x,y,r);
-    g.addColorStop(0,'rgba(255,244,170,'+alpha+')');g.addColorStop(.38,'rgba(255,174,55,'+alpha*.48+')');g.addColorStop(1,'#ff912500');
-    c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r);
+    if(!halo){
+      halo=document.createElement('canvas');halo.width=halo.height=144;
+      const ctx=halo.getContext('2d'),g=ctx.createRadialGradient(72,72,0,72,72,72);
+      g.addColorStop(0,'#fff4aa');g.addColorStop(.38,'rgba(255,174,55,.48)');g.addColorStop(1,'#ff912500');
+      ctx.fillStyle=g;ctx.fillRect(0,0,144,144);
+    }
+    const opacity=c.globalAlpha;
+    c.globalAlpha=opacity*alpha;c.drawImage(halo,x-r,y-r,2*r,2*r);c.globalAlpha=opacity;
   }
   function star(c,x,y,r,fill=gold,edge=ink,angle=0){
     c.beginPath();
@@ -192,9 +205,7 @@
   function prepare(room,repaint){
     if(layers.has(room))return;
     const image=new Image();layers.set(room,image);
-    image.onload=repaint;
-    image.onerror=()=>layers.delete(room);
-    image.src='assets/haus/'+room+'-fest.webp';
+    window.Mochi.loadAsset(image,room+'-fest',repaint,()=>layers.delete(room));
   }
   function background(c,room,t,id,p){
     const layer=layers.get(room);
@@ -224,11 +235,15 @@
       const x=580+u*5*sin(p*48),y=164-9*u;
       // Snow settles once the glass is back on its shelf.
       glow(c,x,y,45,v*.55);
+      if(v<=0)return;
+      const opacity=c.globalAlpha;c.fillStyle='#fffff8';
       for(let i=0;i<36;i++){
         const a=tau*(p*2.5+i*.38),h=(i*.217+p*1.8)%1;
         const yy=y-19+40*h,xx=x+sin(a)*(14+7*u)*sin(h*Math.PI);
-        oval(c,xx,yy,i%3===0?1.7:1.1,1.3,'rgba(255,255,248,'+v*sin(Math.PI*h)+')');
+        c.globalAlpha=opacity*v*sin(Math.PI*h);
+        c.beginPath();c.ellipse(xx,yy,i%3===0?1.7:1.1,1.3,0,0,tau);c.fill();
       }
+      c.globalAlpha=opacity;
       burst(c,x,y,p,.32,.49,57);
     }
   }
@@ -244,7 +259,7 @@
     switch(id){
       case 'baumschmuck':{
         const toss=step(p,.22,.52),up=jump(a,p,.15,.41,53,-10);
-        a.gazeX=-10;a.gazeY=8-18*toss;a.angle-=5*focus;
+        a.gazeX=-10;a.gazeY=8-18*toss*(1-step(p,.83,.98));a.angle-=5*focus;
         a.dx=-19*up;a.lids*=1-pulse(p,.65,.82);break;
       }
       case 'einpacken':{
@@ -264,24 +279,24 @@
         a.stretch=.93+.025*wave;a.gazeX=10*cos(tau*p);a.gazeY=6;
         a.angle=5*cos(tau*p);a.lids*=1-pulse(p,.74,.92);break;
       case 'schneeblasen':
-        a.stretch=.97-.09*sin(p*tau*3)*focus;a.gazeY=5-15*step(p,.18,.55);
+        a.stretch=.97-.09*sin(p*tau*3)*focus;a.gazeY=5-15*step(p,.18,.55)*(1-step(p,.84,1));
         a.gazeX=-8*focus;a.angle=-7*focus;a.lift=7*focus;a.lids*=1-pulse(p,.75,.9);break;
       case 'sternenlicht':
-        a.gazeY=-10;a.gazeX=-10+20*step(p,.2,.55);a.angle=a.gazeX*.7;
+        a.gazeY=-10;a.gazeX=-10+20*step(p,.2,.55)*(1-step(p,.74,.96));a.angle=a.gazeX*.7;
         for(let i=0;i<3;i++)jump(a,p,.06+i*.19,.245+i*.19,20+i*4,i*4-4);
         a.lids*=1-pulse(p,.72,.93);break;
       case 'schneekugel':
         a.gazeX=9;a.gazeY=-9;a.angle=6*focus+7*sin(p*48)*pulse(p,.08,.56);
         a.dx=10*focus+4*sin(p*48)*pulse(p,.08,.56);a.eyeH+=.09*focus;break;
       case 'stiefel':
-        a.gazeY=-9;a.gazeX=10*(2*step(p,.1,.69)-1);a.dx=92*(2*step(p,.1,.69)-1)*step(p,0,.1)*(1-step(p,.8,1));
+        a.gazeY=-9;a.gazeX=20*step(p,.1,.69)*(1-step(p,.82,.97))-10;a.dx=92*(2*step(p,.1,.69)-1)*step(p,0,.1)*(1-step(p,.8,1));
         for(let i=0;i<5;i++)jump(a,p,.035+i*.145,.18+i*.145,33,5);
         a.angle+=wave*4;break;
       case 'muetze':
-        a.gazeY=-10*focus;a.gazeX=-7*(1-step(p,.1,.38));a.angle=7*sin(tau*p*2)*focus;
+        a.gazeY=-10*focus;a.gazeX=-7*(1-step(p,.1,.38)+step(p,.8,.99));a.angle=7*sin(tau*p*2)*focus;
         a.stretch-=.13*pulse(p,.33,.46);a.lids*=1-jump(a,p,.51,.75,42,5);break;
       case 'beladen':
-        a.gazeY=9-19*step(p,.22,.5);a.gazeX=9;a.angle=6*focus;
+        a.gazeY=9-19*step(p,.22,.5)*(1-step(p,.84,1));a.gazeX=9;a.angle=6*focus;
         a.dx=23*jump(a,p,.13,.43,57,9);a.lids*=1-pulse(p,.7,.87);break;
       case 'glocken':
         a.gazeX=9;a.angle=focus*9*sin(p*6*tau);a.dx=8*focus;
@@ -416,9 +431,10 @@
         }break;
       case 'muetze':{
         const on=step(p,.065,.37)*(1-step(p,.8,.99)),tilt=pose.angle*Math.PI/180;
-        const top=182*pose.stretch*scale;
-        at(c,392+sin(tilt)*top-141*(1-on),403-pose.lift*scale-top*cos(tilt)+137*(1-on)-115*sin(Math.PI*on),
-          scale,tilt-.12-.55*(1-on),()=>santaHat(c,p));
+        const settle=sin((p-.37)*80)*pulse(p,.37,.53);
+        const top=(180+4*settle)*pose.stretch*scale;
+        at(c,392+pose.dx*scale+sin(tilt)*top-141*(1-on),403-pose.lift*scale-top*cos(tilt)+137*(1-on)-115*sin(Math.PI*on),
+          scale,tilt-.12-.55*(1-on)+.046*settle,()=>santaHat(c,p));
         burst(c,392,209,p,.365,.16,75);break;
       }
       case 'beladen':{

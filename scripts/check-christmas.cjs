@@ -70,7 +70,7 @@ async function main(){
     assert.equal(await tour(),'true');
     await page.evaluate(()=>{MochiZimmer.gespraech('listening');MochiZimmer.gespraech('idle');});
     assert.equal(await tour(),'true');
-    for(let i=0;i<8;i++){
+    for(let i=0;i<18;i++){
       await page.clock.runFor(4500);
       if(await page.evaluate(()=>MochiFest.ids.every(id=>seen.includes(id))))break;
     }

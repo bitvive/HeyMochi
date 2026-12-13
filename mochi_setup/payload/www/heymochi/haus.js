@@ -61,19 +61,21 @@
       c.beginPath(); c.moveTo(x,y); c.bezierCurveTo(x-9,y-9,x+9,y-14,x+1,y-26); c.stroke(); c.restore();
     }
   }
-  function ripples(c,t) {
+  function ripples(c,t,water=1) {
     for(let i=0;i<2;i++){
       const u=(t/2.5+i/2)%1;
-      c.save(); c.globalAlpha=.63*Math.sin(Math.PI*u); c.lineWidth=1.5; c.strokeStyle='#d2e6df';
+      c.save(); c.globalAlpha=.63*water*Math.sin(Math.PI*u); c.lineWidth=1.5; c.strokeStyle='#d2e6df';
       c.beginPath(); c.ellipse(649,268,46+31*u,4+4*u,0,.07,Math.PI-.07); c.stroke(); c.restore();
     }
     const u=(t/3)%1;
-    suds(c,697+7*Math.sin(t),264-29*u,3.5+2*u,Math.sin(Math.PI*u));
+    suds(c,697+7*Math.sin(t),264-29*u,3.5+2*u,water*Math.sin(Math.PI*u));
   }
-  function clipBath(c) {
+  function clipBath(c,water=1) {
+    const drop=230*(1-water);
+    c.translate(0,drop);
     c.beginPath(); c.moveTo(0,0); c.lineTo(960,0); c.lineTo(960,250);
     c.lineTo(903,252); c.bezierCurveTo(871,285,537,290,475,258);
-    c.lineTo(0,258); c.closePath(); c.clip();
+    c.lineTo(0,258); c.closePath();c.translate(0,-drop);c.clip();
   }
   function laundry(c,p) {
     // Lift the cloth out of the basket, fold it across, then set it back down.
@@ -117,5 +119,61 @@
       c.quadraticCurveTo(-1,-2,0,-12); c.fill(); c.restore();
     }
   }
-  window.MochiHaus={rooms,bath,ripples,clipBath,laundry,polish};
+  // Count complete gestures. Most actions (a jump, a sip, a finished dish) happen once.
+  const cycles={
+    lesen:[8,13], schnee:[4,7], sterne:[5,9], baden:[3,5],
+    waesche:[2,4], socken:[2,3], ruehren:[2,3], polieren:[1,2], ruhen:[2,3]
+  };
+  const between=(low,high)=>low+Math.floor(Math.random()*(high-low+1));
+  function repetitions(id){return cycles[id]?between(...cycles[id]):1;}
+
+  // A visit stays in one room. Rest where the preceding gesture finished.
+  function visit(room,festive,tour,variant){
+    const pause=()=>({id:'ruhen',loops:between(1,2)});
+    const linger=()=>({id:'ruhen',loops:between(3,5)});
+    const extra=festive?rooms[room].actions.filter(id=>window.Mochi.activities[id].fest):[];
+    const include=id=>tour||extra[variant]===id;
+    const part=id=>include(id)?[id,pause()]:[];
+    let steps;
+    switch(room){
+      case 'winterstube':
+        steps=[...part('baumschmuck'),'tee',pause(),variant?'schnee':'lesen',
+          ...(variant?['origami',pause()]:['tee',pause()]),...part('einpacken'),variant?'lesen':'schnee'];
+        break;
+      case 'kueche':
+        steps=['kochen',pause(),'ruehren',linger(),...part('zimtsterne'),...part('kakao')];
+        break;
+      case 'bad':
+        // Stay in the water between activities. A floor pose would pop out of the tub.
+        steps=['baden',...(include('lichterschiff')?['lichterschiff']:[]),'yuzu','baden',
+          ...(include('schneeblasen')?['schneeblasen']:[])];
+        break;
+      case 'schlafzimmer':
+        steps=['strecken',pause(),...part('schneekugel'),...part('sternenlicht'),'sterne'];
+        break;
+      case 'waschraum':
+        steps=[...part('muetze'),...(variant?['socken',pause(),'waesche']:['waesche',pause(),'socken']),
+          pause(),...part('stiefel')];
+        break;
+      case 'garage':
+        steps=['polieren',linger(),{id:'polieren',loops:1},pause(),...part('beladen'),...part('glocken')];
+        break;
+    }
+    if(room!=='bad'){
+      if(steps.at(-1).id==='ruhen')steps.pop();
+      steps.push(linger());
+    }
+    return steps.map(step=>typeof step==='string'?{id:step,loops:repetitions(step)}:step);
+  }
+  function itinerary(current,first,previous){
+    const order=Object.keys(rooms);
+    for(let i=order.length-1;i>0;i--){
+      const j=between(0,i);[order[i],order[j]]=[order[j],order[i]];
+    }
+    const index=first?order.indexOf(first):order.findIndex(room=>room!==current&&room!==previous);
+    order.unshift(...order.splice(index,1));
+    if(order[1]===current)order.push(order.splice(1,1)[0]);
+    return order;
+  }
+  window.MochiHaus={rooms,bath,ripples,clipBath,laundry,polish,visit,itinerary,repetitions};
 })();

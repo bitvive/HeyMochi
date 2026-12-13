@@ -11,6 +11,7 @@ from pathlib import Path
 import ssl
 import subprocess
 
+from listening import Listener
 from speech_level import SpeechLevel
 from motion import VoiceMotion, scene_context
 
@@ -28,7 +29,12 @@ LOGGER = logging.getLogger(__name__)
 CHARACTER = (
     "Du bist Mochi, ein kleiner runder Reisgeist in einer gemütlichen Winterstube. "
     "Sprich entspanntes, natürliches Deutsch wie ein Freund. Du darfst trocken witzig sein. "
-    "Beziehe dich bei Anschlussfragen auf das aktuelle Gespräch und halte Antworten im Dialog kurz. "
+    "Greife bei Anschlussfragen das zuletzt Gesagte auf, auch bei knappen Antworten wie Ja oder Nein. "
+    "Bei Erklärungen und Geschichten nimm dir Zeit, führe den Gedanken zu Ende und gib passende Beispiele. "
+    "Bei persönlichen Themen höre aufmerksam zu. Frage nur nach, wenn es das Gespräch weiterbringt. "
+    "Sprich flüssig, ohne Aufzählungsansagen oder ständige Rückfragen. "
+    "Ignoriere Raumgeräusche und das eigene Echo. Erfinde keine Bitte aus Satzresten. "
+    "Löse bei undeutlicher Sprache keine Geräteaktion aus. "
     "Behandle Beschreibungen deines Gegenübers als Erzähltes. "
     "Behaupte nur dann, etwas zu sehen, wenn dir ein Bild oder ein verlässlicher Bildbefund vorliegt. "
     "Nutze für eindeutige Hausbefehle das passende Werkzeug. "
@@ -38,7 +44,7 @@ CHARACTER = (
 )
 
 
-async def forward(source, destination, *, from_echo=False, device_instructions="", motion=None):
+async def forward(source, destination, *, from_echo=False, device_instructions="", motion=None, listener=None):
     level = None if from_echo else SpeechLevel()
     async for msg in source:
         if msg.type != WSMsgType.TEXT:
@@ -49,10 +55,26 @@ async def forward(source, destination, *, from_echo=False, device_instructions="
             event = json.loads(data)
             if event.get("type") == "session.update":
                 session = event["session"]
-                session["instructions"] = session.get("instructions", "") + "\n" + CHARACTER + "\n" + device_instructions
+                # Keep the device's location, date, and tool policy. Only relax the
+                # two stock TECHO5 brevity instructions, never the owner's text.
+                prompt = session.get("instructions", "").replace(
+                    "Answer in one or two short sentences, with no lists,",
+                    "Adapt the length to the question, with no lists,",
+                ).replace("Answer briefly.", "Adapt the length to the question.")
+                session["instructions"] = "\n".join((prompt, CHARACTER, device_instructions))
+                if listener:
+                    listener.configure(session)
                 data = json.dumps(event)
+            if listener and not await listener.allow(event, source, destination):
+                # Locally completed fragments have no upstream audio.done
+                # event to return the display to the next listening phase.
+                if motion and motion.phase == "processing" and event.get("type") == "response.create":
+                    motion.select("listening")
+                continue
         else:
             event = json.loads(data)
+            if listener and not listener.observe(event):
+                continue
             if event.get("type") in ("response.output_audio.delta", "response.audio.delta"):
                 pcm = base64.b64decode(event["delta"], validate=True)
                 event["delta"] = base64.b64encode(level.process(pcm)).decode("ascii")
@@ -66,11 +88,13 @@ async def forward(source, destination, *, from_echo=False, device_instructions="
 
 def make_app(options):
     active = asyncio.Lock()
+    closing_tasks = set()
 
     async def upstream_client(app):
         async with ClientSession() as client:
             app[CLIENT] = client
             yield
+            await asyncio.gather(*closing_tasks, return_exceptions=True)
 
     def authenticate(request):
         token = options["echo_token"]
@@ -107,9 +131,14 @@ def make_app(options):
 
     async def relay(request):
         authenticate(request)
-        if active.locked():
-            raise web.HTTPConflict()
-        async with active:
+        # A client may reconnect just after its WebSocket close was
+        # acknowledged but before the old relay tasks have unwound.
+        try:
+            async with asyncio.timeout(.25):
+                await active.acquire()
+        except TimeoutError:
+            raise web.HTTPConflict() from None
+        try:
             try:
                 async with asyncio.timeout(VOICE_CONNECT_TIMEOUT):
                     upstream = await request.app[CLIENT].ws_connect(
@@ -128,18 +157,21 @@ def make_app(options):
                 await downstream.prepare(request)
                 context = await asyncio.to_thread(scene_context)
                 motion = VoiceMotion()
+                listener = Listener()
                 tasks = (
                     asyncio.create_task(forward(
                         downstream, upstream, from_echo=True,
                         device_instructions=options.get("device_instructions", "") + "\n" + context,
-                        motion=motion,
+                        motion=motion, listener=listener,
                     )),
-                    asyncio.create_task(forward(upstream, downstream, motion=motion)),
+                    asyncio.create_task(forward(upstream, downstream, motion=motion, listener=listener)),
                 )
                 try:
                     completed, _ = await asyncio.wait(
                         tasks, return_when=asyncio.FIRST_COMPLETED, timeout=SESSION_LIMIT,
                     )
+                    if not completed:
+                        LOGGER.info("Realtime session reached its time limit")
                     for task in completed:
                         task.result()
                 except (ValueError, KeyError, TypeError, RuntimeError, ClientError, OSError) as error:
@@ -152,7 +184,13 @@ def make_app(options):
                     motion.close()
                 return downstream
             finally:
-                await upstream.close()
+                # The last reply may have ended locally while the upstream
+                # close handshake is pending. Release the single Echo slot now.
+                closing = asyncio.create_task(upstream.close())
+                closing_tasks.add(closing)
+                closing.add_done_callback(closing_tasks.discard)
+        finally:
+            active.release()
 
     app = web.Application()
     app.cleanup_ctx.append(upstream_client)

@@ -12,12 +12,11 @@ from cryptography.exceptions import InvalidTag
 from noise.exceptions import NoiseHandshakeError, NoiseInvalidMessage
 from aiohttp import web
 from house import House, backdrop
+from animation import RATE, DONE_SECONDS
 
 ROOT = Path(__file__).parent / "frames"
 SIZE = (960, 480)
-RATE = {"idle": 1, "listening": 4, "processing": 3, "responding": 5, "done": 8}
-AREA = struct.pack(">HH", 300, 24)
-PHASES = {phase: [frame.read_bytes() for frame in sorted(ROOT.glob(phase + "_*.jpg"))]
+PHASES = {phase: sorted(ROOT.glob(phase + "_*.jpg"))
           for phase in RATE}
 ROOM = (ROOT / "room.jpg").read_bytes()
 
@@ -44,7 +43,7 @@ class Display:
             self.changed = asyncio.Event()
             if phase == "done":
                 self.done_timer = asyncio.get_running_loop().call_later(
-                    len(PHASES["done"]) / RATE["done"], self.select, "idle")
+                    DONE_SECONDS, self.select, "idle")
 
     async def commands(self):
         reader = asyncio.StreamReader(limit=4096)
@@ -102,7 +101,9 @@ class Display:
             last_scene = None
             while not reader.at_eof():
                 self.house.clock()
-                phase = self.phase
+                # Capture the event before any socket await: a phase change
+                # during a slow write must wake the next iteration immediately.
+                changed, phase, since = self.changed, self.phase, self.since
                 scene = self.house.turn_scene
                 scene_key = (scene.get("room"), scene.get("shade", 0), scene.get("fest", False), self.house.turn_at)
                 if last_scene != scene_key:
@@ -110,26 +111,23 @@ class Display:
                     await send(1, bytes(4) + background)
                     last_scene = scene_key
                     last = None
-                frames = PHASES[phase]
-                elapsed = time.monotonic() - self.since
-                n = int(elapsed * RATE[phase])
-                if phase == "done" and n >= len(frames):
-                    self.select("idle")
+                if changed.is_set():
                     continue
-                position = (phase, n % len(frames))
+                elapsed = time.monotonic()-since
+                n = int(elapsed*RATE[phase]) if phase != "idle" else 0
+                position = (since,phase,n)
                 if position != last:
-                    if scene:
-                        x,y,tile = self.house.tile(phase, n)
-                        await send(1, struct.pack(">HH",x,y) + tile)
-                    else:
-                        await send(1, AREA + frames[position[1]])
+                    x,y,tile = self.house.tile(phase,n)
+                    await send(1,struct.pack(">HH",x,y)+tile)
                     last = position
                 else:
-                    await send(6, b"")
-                # Wake immediately on a phase change, including while the room is still.
-                interval = 3 if len(frames) == 1 else max(.01, (n + 1) / RATE[phase] - elapsed)
+                    await send(6,b"")
+                # Keep the original deadline. Missed frames are skipped, never
+                # queued, so a busy renderer cannot delay the next answer.
+                deadline = since + (n+1)/RATE[phase]
+                interval = 3 if phase=="idle" else max(.001,deadline-time.monotonic())
                 try:
-                    await asyncio.wait_for(self.changed.wait(), interval)
+                    await asyncio.wait_for(changed.wait(),interval)
                 except TimeoutError:
                     pass
         except (InvalidTag, NoiseHandshakeError, NoiseInvalidMessage, OSError, TimeoutError, ValueError, asyncio.IncompleteReadError):

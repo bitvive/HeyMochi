@@ -4,6 +4,12 @@ Dieses Setup richtet Mochis animiertes Zimmer auf dem eigenen Home Assistant ein
 
 **Privater Testumfang:** ein Echo Show 5 der ersten Generation (2019, H23K37, `checkers`) mit älterer Ausgangsfirmware und TECHO5 v1.6.66. Die genaue ursprüngliche Fire-OS-Version ist unbestätigt. Das öffentliche Setup ist eine Vorabversion. Für andere Geräte und Firmwarestände liegt kein privater Hardwaretest vor.
 
+## Automatischer Alltag
+
+Mochi kocht die Suppe einmal, lässt sie kurz ziehen und rührt dann um. Im Ofuro entspannt er sich vor und nach dem Anstupsen der Yuzu. Für ein Buch nimmt er sich etwa 45 bis 73 Sekunden Zeit, für den Blick in den Himmel 35 bis 63 Sekunden. Kurze Pausen dauern rund 5 bis 10 Sekunden, längere rund 16 bis 26 Sekunden. Dabei bleibt Mochi an seinem Platz und schaut sich um.
+
+Zwischen zwei automatischen Geräuschen liegen mindestens zwei Minuten. Die Weihnachtsglocken klingen von selbst nur in der Weihnachtsrunde. Von 21 bis 7 Uhr bleiben automatische Geräusche aus. Bis zur Nachtruhe um 22 Uhr reagieren die Motive beim Antippen weiterhin mit ihren gewohnten Klängen. Gespräche und Erinnerungen behalten ihre eigenen Signale.
+
 ## Weihnachten im Haus
 
 Vom ersten Advent bis einschließlich 6. Januar nach Berliner Zeit ist das Haus geschmückt. Zwölf saisonale Tätigkeiten ergänzen den Alltag. Tippe auf den Weihnachtsbaum oder die Geschenke, das Lebkuchenhaus oder die Orangenscheiben, die Kerzen oder den Badkranz, die Papiersterne oder die Schneekugel, die Strümpfe oder die rote Schleife links im Waschraum, die Dachpakete oder den Kranz am Auto.
