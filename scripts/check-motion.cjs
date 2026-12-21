@@ -7,7 +7,8 @@ const {pathToFileURL}=require('node:url');
 const root=path.resolve(process.argv.slice(2).find(arg=>!arg.startsWith('--'))||path.join(__dirname,'../mochi_setup/payload/www/heymochi'));
 const url=pathToFileURL(path.join(root,'index.html')).href+'?fest=an&display';
 async function main(){
-  const browser=await (process.argv.includes('--webkit')?webkit:chromium).launch();
+  const browser=process.argv.includes('--webkit')?await webkit.launch({headless:true}):
+    await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio']});
   try{
     const page=await browser.newPage({viewport:{width:960,height:480},hasTouch:true});
     const errors=[];
@@ -36,7 +37,8 @@ async function main(){
     const result=await page.evaluate(()=>{
       const require=(ok,label)=>{if(!ok)throw Error(label);};
       const M=Mochi,z=MochiZimmer;
-      const fields=['dx','lift','stretch','angle','gazeX','gazeY','lids','eyeH','eyeW','asym','cup','sparkle','signal'];
+      require(MochiMimik.contour.length===288,"mesh density");
+      const fields=['dx','lift','stretch','angle','gazeX','gazeY','lids','eyeH','eyeW','asym','cup','sparkle','signal',...MochiMimik.fields];
       const calls=[],actor=M.actor;
       M.actor=(ctx,id,t,move,a)=>{
         const {e:x,f:y,a:s}=ctx.getTransform();
@@ -47,14 +49,14 @@ async function main(){
       const last=()=>calls.at(-1);
       const near=(a,b,label,epsilon=.0001)=>require(Math.abs(a-b)<epsilon,label+' '+a+' vs '+b);
       const same=(a,b,label)=>{
-        for(const field of ['x','y','stretch','angle','gazeX','gazeY','lids','eyeH','eyeW','asym','water']){
+        for(const field of ['x','y','stretch','angle','gazeX','gazeY','lids','eyeH','eyeW','asym','water',...MochiMimik.fields]){
           near(a[field],b[field],label+' '+field,.001);
         }
       };
       let samples=0,interruptions=0;
       for(const [id,activity] of Object.entries(M.activities)){
-        const end=activity.duration;
-        if(!['aufwachen','ruhen'].includes(id)){
+        const end=MochiMimik.period(id);
+        if(id!=='aufwachen'){
           const from=M.pose(id,end-.000001),to=M.pose(id,0);
           for(const field of fields)near(from[field],to[field],id+' seam '+field,.001);
         }
@@ -124,12 +126,19 @@ async function main(){
       return {activities:Object.keys(M.activities).length,samples,interruptions,panel,stall};
     });
     console.log(JSON.stringify(result));
+    // A newly created query can reflect the override in WebKit before
+    // existing MediaQueryList instances have received their change event.
+    await page.evaluate(()=>{
+      const mq=matchMedia('(prefers-reduced-motion: reduce)');
+      window.reducedChanged=mq.matches;
+      mq.addEventListener('change',ev=>{window.reducedChanged=ev.matches;});
+    });
     await page.emulateMedia({reducedMotion:'reduce'});
-    await page.waitForTimeout(100);
+    await page.waitForFunction(()=>window.reducedChanged,null,{polling:50,timeout:3000});
     const paused=await page.evaluate(()=>{
       MochiZimmer.spiele('schneekugel');return {s:MochiZimmer.status(),frames:step()};
     });
-    assert(paused.s.pausiert&&!paused.s.unterwegs&&!paused.frames);
+    assert(paused.s.pausiert&&!paused.s.unterwegs&&!paused.frames,JSON.stringify(paused));
     assert.deepEqual(errors,[]);
   }finally{await browser.close();}
 }

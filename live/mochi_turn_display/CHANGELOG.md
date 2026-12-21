@@ -1,3 +1,20 @@
+# 0.3.2
+
+- Mochi bewegt Augen, Wangen und Körper zeitversetzt. Die Kontur hat 288 Punkte. Beim Antworten folgt die Bewegung der Betonung, beim Zuhören reagiert Mochi auf Sprechpausen.
+
+# 0.2.9
+
+- Sieben Zimmer mit elf neuen Geschichten, 23 Animationen und einem Rätsel über Schleifen.
+
+# 0.2.8
+
+- Die Anzeige meldet das Gesprächsende auch ohne aktuelle Zimmerdaten an die Rückkehrautomation. Bis das Zimmer wieder öffnet, bewegt sich Mochi weiter.
+
+# 0.2.7
+
+- Augen, Wangen und Körper reagieren auf sieben Stimmungen und die Lautstärke der Stimme. Beim Zuhören nickt Mochi, beim Nachdenken kneift sie ein Auge zu.
+- Die Zimmeransicht bietet 16 Gesten und reagiert auf Druck und Ziehen. Der Gesprächsmodus zeichnet nur den bewegten Bildausschnitt neu.
+
 # 0.2.6
 
 - Die Anzeige holt nach einer unterbrochenen Verbindung den aktuellen Gesprächsstand ab. Beim Wiederöffnen bleibt nur ein Ereignisabruf aktiv.

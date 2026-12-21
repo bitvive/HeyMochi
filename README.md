@@ -28,6 +28,14 @@
   <a href="https://ko-fi.com/bitvive"><img src="docs/media/coffee.svg" width="244" alt="Buy me a coffee on Ko-fi"></a>
 </p>
 
+## See the new gestures in Setup 0.6.0
+
+![The same conversation side by side. On the right Mochi looks up, nods during a pause and moves with the rhythm of her reply.](docs/media/mochi-dialog.gif)
+
+**Before on the left, now on the right.** Both versions follow the same simulated conversation. Watch the eyes move first, then the cheeks and body follow. The optional voice and display apps share timing cues for these gestures. No microphone audio goes to the display.
+
+[Download Setup 0.6.0](https://github.com/bitvive/HeyMochi/releases/tag/setup-v0.6.0) · [What's new](mochi_setup/CHANGELOG.md)
+
 ## Set up your own Echo
 
 [![Setup starten · In progress](docs/media/setup-in-progress.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fbitvive%2FHeyMochi)
@@ -38,7 +46,7 @@
 2. Use **Setup starten** above. In the Home Assistant OS app store install and start **HeyMochi Setup**. It checks for a connected TECHO5 Show 5 before installing the room and automation blueprints. If several are paired, set the app's **satellite** option to the intended Assist satellite entity ID.
 3. In your own Home Assistant, open **/local/heymochi/setup.html**. Connect your own OpenAI or Anthropic account, optionally authorize Google Calendar or Tasks, and assign your voice assistant to the Echo. The guide also covers the TECHO5 browser, wake word and an end-to-end voice test.
 
-[Deutsche Schritt-für-Schritt-Anleitung](mochi_setup/DOCS.md) · [Portable setup ZIP and checksum](https://github.com/bitvive/HeyMochi/releases/tag/setup-v0.5.3) · [TECHO5 firmware project](https://github.com/HuskerMinion/techo5)
+[Deutsche Schritt-für-Schritt-Anleitung](mochi_setup/DOCS.md) · [Portable setup ZIP and checksum](https://github.com/bitvive/HeyMochi/releases/tag/setup-v0.6.0) · [TECHO5 firmware project](https://github.com/HuskerMinion/techo5)
 
 ## Over-the-air updates
 
@@ -48,17 +56,21 @@ After updating Setup from 0.3.1, **start it once** to apply the files. For futur
 
 For a release, bump `version` in each changed app's `config.yaml` and update its `CHANGELOG.md`. Room assets are shared by Setup and the display. Bump the Setup version for a new portable ZIP. Run `python3 scripts/build-setup.py --refresh`, review the generated display files and manifest, then run `python3 scripts/check-setup.py dist/HeyMochi-Setup.zip`. Home Assistant reads the repository's default branch. The release workflow builds all three app images before publishing the versioned download.
 
+## Mochi’s expressions
+
+Tap either cheek for a wink, or press and drag gently to squish Mochi. Try all 16 gestures under **Mochis Mimik**. **Gespräch vorspielen** previews five lines using a local German browser voice when available. Choose **Mit Mochi rätseln** for a short puzzle in each room, with hints and explanations in German. The [optional voice app](live/README.md#expressive-voice) can pair GPT-Live delivery with matching facial expressions.
+
 ## Christmas at Mochi’s house
 
 ![Mochi hangs a red bauble on the Christmas tree beside the snowy window](docs/media/rooms/weihnachten.jpg)
 
-From the first Sunday of Advent through January 6, each room has two extra activities. Tap the tree to hang an ornament, ice cinnamon stars in the kitchen or try on a Santa hat in the laundry room. Choose **Weihnachtsrunde · 30 Min.** to tour all six rooms. Mochi returns to his usual routine after half an hour. Naps and bedtime still take priority.
+From the first Sunday of Advent through January 6, the six original rooms each have two extra activities. Tap the tree to hang an ornament, ice cinnamon stars in the kitchen or try on a Santa hat in the laundry room. Choose **Weihnachtsrunde · 30 Min.** to tour all seven rooms. Mochi returns to her usual routine after half an hour. Naps and bedtime still take priority.
 
 For a seasonal preview, open the room with `?fest=an&runde=30` during waking hours. Use `?fest=aus` to see the regular rooms. [Weihnachten im Haus](mochi_setup/DOCS.md#weihnachten-im-haus)
 
 ## Room views
 
-Mochi spends his day in six rooms. Select a scene to open the full 960 × 480 browser view.
+Mochi spends her day in seven rooms. Choose **Mochis kleine Abenteuer** to play one of eleven short stories. In the simulator room she solders a board, tests her code and takes the racing rig for a spin. Select a scene to open the full 960 × 480 browser view.
 
 | Winter room | Kitchen |
 | --- | --- |
@@ -71,6 +83,8 @@ Mochi spends his day in six rooms. Select a scene to open the full 960 × 480 br
 | Laundry room | Garage |
 | --- | --- |
 | [![Mochi tends to the laundry beside the washing machine](docs/media/rooms/waschraum.webp)](docs/media/rooms/waschraum.webp) | [![Mochi polishes the headlight of a little green car](docs/media/rooms/garage.webp)](docs/media/rooms/garage.webp) |
+
+[![Racing simulator, developer desk and electronics bench](mochi_setup/payload/www/heymochi/assets/haus/simulator.webp)](mochi_setup/payload/www/heymochi/assets/haus/simulator.webp)
 
 <!-- heymochi-films:start -->
 
@@ -91,7 +105,7 @@ A snowy evening with Mochi, a bowl of udon and a nearly empty jar of miso. Both 
 
 | In the winter room | During a conversation |
 | --- | --- |
-| [![Mochi at a low tea table in his wooden winter room](docs/media/winterstube.webp)](docs/media/winterstube.webp) | [![TECHO5 showing Mochi beside the simulator's sample weather conversation](docs/media/listening-show5.png)](docs/media/listening-show5.png) |
+| [![Mochi at a low tea table in her wooden winter room](docs/media/winterstube.webp)](docs/media/winterstube.webp) | [![TECHO5 showing Mochi beside the simulator's sample weather conversation](docs/media/listening-show5.png)](docs/media/listening-show5.png) |
 | The companion browser scene, captured during a tea break. | The listening animation in TECHO5’s Show 5 simulator, with sample dialogue. |
 
 The voice add-on brings **46 animation frames** to the five stages of an Assist turn. TECHO5 plays them alongside its captions. The winter room is a separate browser scene.
@@ -102,7 +116,7 @@ The voice add-on brings **46 animation frames** to the five stages of an Assist 
 
 ## Live room on the Echo Show 5
 
-The portable release includes optional local Home Assistant apps for room-aware Realtime conversations, weather and daylight. On a physical Show 5, Mochi described the car he was polishing, woke to an audible “Hey Mochi” on the futon and resumed his routine after both conversations. [Live setup and device test](live/README.md)
+The portable release includes optional local Home Assistant apps for room-aware Realtime conversations, weather and daylight. On a physical Show 5, Mochi described the car she was polishing, woke to an audible “Hey Mochi” on the futon and resumed her routine after both conversations. [Live setup and device test](live/README.md)
 
 ## Native turn animations
 
@@ -132,7 +146,7 @@ The release workflow validates `addon.json` with TECHO5’s `mkcatalog` and runs
 
 **Privat erprobt auf einem einzigen Echo Show 5 Gen 1 mit älterer Firmware und TECHO5 v1.6.66.** Der Setup-Button installiert das Repository in der eigenen Home-Assistant-Instanz. Die Einrichtung prüft den verbundenen Echo und führt zu den persönlichen KI- und Google-Zugängen. [Zur Anleitung](mochi_setup/DOCS.md)
 
-Mochi begleitet ein Sprachgespräch mit fünf Animationen. Seine Augen verraten, ob er zuhört, nachdenkt oder antwortet. Auch für den Abschluss und für eine fehlgeschlagene Anfrage hat er eine eigene Bewegung. Nach der Aufnahme in den signierten TECHO5-Katalog kannst du **Mochi** auf dem Echo Show 5 unter **System → Add-ons** installieren und unter **Turn screen** auswählen.
+Mochi begleitet ein Sprachgespräch mit fünf Animationen. Ihre Augen verraten, ob sie zuhört, nachdenkt oder antwortet. Auch für den Abschluss und für eine fehlgeschlagene Anfrage hat sie eine eigene Bewegung. Nach der Aufnahme in den signierten TECHO5-Katalog kannst du **Mochi** auf dem Echo Show 5 unter **System → Add-ons** installieren und unter **Turn screen** auswählen.
 
 ## License
 

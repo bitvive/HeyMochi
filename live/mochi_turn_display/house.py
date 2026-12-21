@@ -15,15 +15,22 @@ from PIL import Image
 import animation
 
 WEB = Path(__file__).parent / "web"
-DISPLAY_VERSION = (WEB / "version.txt").read_text().strip()
 SPRITES = Path(__file__).parent / "sprites"
 SHARED = Path("/share/mochi")
-ROOMS = {"winterstube", "schlafzimmer", "bad", "garage", "waschraum", "kueche"}
+ROOMS = {"winterstube", "schlafzimmer", "bad", "garage", "simulator", "waschraum", "kueche"}
 DAILY = {"kochen","ruehren","waesche","socken","baden","yuzu","polieren","sterne","strecken",
          "origami","tee","lesen","schnee","ruhen","huepfen","schlafen","mittagsschlaf","aufwachen"}
+DAILY.update({"luftballon", "schweben", "andrehen", "taumeln", "wenden",
+              "tuerme", "giessen", "aufbluehen", "ente", "schaum",
+              "fernrohr", "sternbild", "schaefchen", "wolke", "wolle",
+              "schal", "sockenpuppe", "duett", "aufziehen", "rampe",
+              "loeten", "entwickeln", "simrig"})
 DAILY.update({"baumschmuck","einpacken","zimtsterne","kakao","lichterschiff","schneeblasen",
               "sternenlicht","schneekugel","stiefel","muetze","beladen","glocken"})
-TILE_W, TILE_H = 226, 256
+REQUESTS = {"huepfen","socken","simrig","origami","tee","kochen","ruehren","polieren",
+            "wenden","giessen","schaefchen","sternbild","duett","ente","rampe",
+            "schal","strecken","schnee","lesen","schaum"}
+TILE_W, TILE_H = 304, 288
 
 
 def jpeg(im):
@@ -72,7 +79,8 @@ def fallback():
 
 def prepare_room(room, shade, festive):
     backdrop(room, shade, festive)
-    for name in ("koerper", "auge-links", "auge-rechts"):
+    animation.dough()
+    for name in ("auge-links", "auge-rechts"):
         animation.layer(WEB / "assets/haus", name)
 
 
@@ -85,10 +93,15 @@ class House:
         self.rev = 0
         self.changed = asyncio.Event()
         self.realtime = False
-        self.beats = deque(maxlen=400)
+        self.beats = deque(maxlen=2400)
+        self.mood = None
+        self.version = (WEB / "version.txt").read_text().strip()
         self.energy = 0
-        self.envelope = 0
+        self.envelope = self.trailing = 0
         self.beat_at = self.level_at = 0
+        self.mirror = True
+        self.focus = 0
+        self.focus_at = self.focus_start = self.nod_at = float("-inf")
         self.previous = None
         self.prepared = None
         self.preparing = asyncio.Lock()
@@ -108,6 +121,10 @@ class House:
         old = self.display.phase
         now = time.monotonic()
         self.previous = self.pose(old, now)
+        if phase == "listening":
+            self.mirror = not self.mirror
+        self.focus = 0
+        self.focus_at = self.focus_start = self.nod_at = float("-inf")
         if phase in ("processing","responding","listening") and old in ("idle","done"):
             # Match the voice relay when a sleeping browser stops sending
             # updates. Only a scheduled nap has a known end time.
@@ -122,7 +139,7 @@ class House:
             self.resume = {**self.turn_scene, "turn":time.time_ns()//1000000}
         if phase != "responding":
             self.beats.clear()
-            self.energy = self.envelope = 0
+            self.energy = self.envelope = self.trailing = 0
             self.beat_at = 0
         self.level_at = now
         self.notify()
@@ -132,15 +149,36 @@ class House:
         self.last_packet = now
         phase = data.get("phase")
         if phase in animation.ACTIONS:
-            if phase == "idle" and self.realtime and self.turn_scene:
+            # HA checks that this turn closed the browser. Scene freshness
+            # determines the pose only, never whether to notify HA.
+            if phase == "idle" and self.realtime and self.resume.get("turn"):
                 self.finished_turn = self.resume["turn"]
                 self.return_requested.set()
             self.realtime = phase != "idle"
             self.display.select("done" if phase=="idle" and self.display.phase!="idle" else phase)
+            mood = data.get("mood")
+            self.mood = (mood if phase == "responding" and isinstance(mood, str)
+                         and "reply_"+mood in animation.TABLE["poses"] else None)
+        elif self.realtime and self.display.phase == "listening" and data.get("focus") is True:
+            if now-self.focus_at > .38:
+                self.focus_start = now
+            self.focus_at = now
+        elif self.realtime and "activity" in data and self.resume.get("turn"):
+            if isinstance(data["activity"], str) and data["activity"] in REQUESTS:
+                self.resume["activity"] = data["activity"]
+            elif data["activity"] is None:
+                self.resume.pop("activity", None)
+            self.notify()
         elif self.realtime and self.display.phase == "responding" and isinstance(data.get("beat"),(float,int)):
             at = data.get("at",now)
             if now-2 <= at <= now+65:
-                self.beats.append((at,max(0,min(data["beat"],1))))
+                levels = data.get("levels")
+                if isinstance(levels, list) and 0 < len(levels) <= 64 and all(
+                        isinstance(v, (int, float)) and math.isfinite(v) for v in levels):
+                    for i, v in enumerate(levels):
+                        self.beats.append((at+.04*i,max(0,min(v,1))))
+                else:
+                    self.beats.append((at,max(0,min(data["beat"],1))))
 
     def clock(self):
         now = time.monotonic()
@@ -149,7 +187,18 @@ class House:
         # Smooth attacks and releases in real time, independently of client count.
         target = self.energy if now-self.beat_at < .17 else 0
         tau = .035 if target > self.envelope else .11
-        self.envelope += (target-self.envelope)*(1-math.exp(-max(0,now-self.level_at)/tau))
+        dt = max(0,now-self.level_at)
+        self.envelope += (target-self.envelope)*(1-math.exp(-dt/tau))
+        self.trailing += (self.envelope-self.trailing)*(1-math.exp(-dt/.145))
+        if self.display.phase == "listening":
+            gap = now-self.focus_at
+            engaged = gap < .235
+            self.focus += (int(engaged)-self.focus)*(1-math.exp(-dt/(.091 if engaged else .19)))
+            # Wait through small pauses. One acknowledgement per phrase,
+            # with a refractory period, even when two clients are rendering.
+            if (.235 <= gap < .4 and self.focus_at-self.focus_start >= .28
+                    and self.nod_at < self.focus_start and now-self.nod_at > 1.55):
+                self.nod_at = now
         self.level_at = now
         if self.realtime and now-self.last_packet>610:
             self.realtime=False
@@ -215,7 +264,7 @@ class House:
     def public(self):
         self.clock()
         return {"rev":self.rev,"phase":self.display.phase,"sky":self.sky,"resume":self.resume,
-                "display_version": DISPLAY_VERSION}
+                "display_version":self.version,"mood":self.mood}
 
     async def events(self, request):
         if request.query.get("since") == str(self.rev):
@@ -252,13 +301,15 @@ class House:
                   "rundeBis":max(0,min((now+1800)*1000,float(scene.get("rundeBis",0)))),
                   "basisX":max(90,min(867,int(scene.get("basisX",scene["x"])))),
                   "basisY":max(255,min(458,int(scene.get("basisY",scene["y"])))),
-                  "sekunden":max(0,min(16,float(scene.get("sekunden",0)))),
+                  "sekunden":max(0,min(60,float(scene.get("sekunden",0)))),
                   "y":max(255,min(458,int(scene["y"]))),"schlafBis":max(0,min((now+3605)*1000,float(scene.get("schlafBis",0)))),
                   "pausiert":scene.get("pausiert") is True,"unterwegs":scene.get("unterwegs") is True,
                   "automatisch":scene.get("automatisch") is True, "shade":max(0,min(4,int(scene.get("shade",0)))),"at":now}
         except (ValueError,TypeError,KeyError,OverflowError):
             raise web.HTTPBadRequest() from None
         if self.display.phase=="idle":
+            if scene.get("displayVersion") == self.version:
+                data["displayVersion"] = self.version
             self.scene=data
             tmp=SHARED / "szene.tmp"
             tmp.write_text(json.dumps(data))
@@ -269,7 +320,9 @@ class House:
     def pose(self, phase, now):
         elapsed = max(0, now-self.display.since)
         waking = bool(self.woken and self.display.since-self.woken < .05)
-        return animation.phase_pose(phase, elapsed, self.previous, waking, self.envelope)
+        nod = math.sin(math.pi*animation.ease((now-self.nod_at)/.37)) if 0 < now-self.nod_at < .37 else 0
+        return animation.phase_pose(phase, elapsed, self.previous, waking, self.envelope, self.mood,
+                                    self.trailing, mirror=self.mirror, focus=self.focus, nod=nod)
 
     def tile(self, phase, n):
         scene = self.turn_scene
@@ -278,7 +331,7 @@ class House:
             x,y = scene["x"],scene["y"]
             scale = animation.depth(y)
             left = max(0, min(960-TILE_W, x-TILE_W//2))
-            top = max(0, min(480-TILE_H, y-TILE_H+14))
+            top = max(0, min(480-TILE_H, y-TILE_H+8))
             tile = bg.crop((left,top,left+TILE_W,top+TILE_H))
         else:
             tile = fallback().copy()
@@ -288,7 +341,7 @@ class House:
         water = scene.get("room") == "bad" and abs(x-649)<24 and y==312
         cushion = scene.get("room") == "winterstube" and scene["id"]=="schlafen"
         animation.render(tile,WEB/"assets/haus",x-left,y-top,scale,pose,phase,
-                         max(0,now-self.display.since),self.envelope,water,cushion)
+                         max(0,now-self.display.since),max(self.envelope,self.focus),water,cushion)
         # Match the browser's depth order. At the reading spot the open book
         # and at the tea spot the cup should remain in front during the turn.
         if scene.get("room") == "winterstube":

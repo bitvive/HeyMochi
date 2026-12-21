@@ -68,10 +68,11 @@ async function main(){
       console.log(JSON.stringify(end));
       assert.equal(end.status.rundeBis,0);
       assert(end.status.automatisch);
-      assert.equal(end.rooms.length,6);
+      assert.equal(end.rooms.length,7);
       assert.deepEqual(end.missing,[]);
     }else{
-      const actions=await page.evaluate(()=>Object.entries(Mochi.activities).map(([id,a])=>[id,a.duration]));
+      const actions=await page.evaluate(onlyStories=>Object.entries(Mochi.activities)
+        .filter(([,a])=>!onlyStories||a.story).map(([id,a])=>[id,a.duration]),process.argv.includes('--stories'));
       for(const [id,duration] of actions){
         await page.evaluate(id=>{MochiZimmer.spiele(id,{instant:true,quiet:true});measure();},id);
         await page.waitForTimeout(duration*1000);

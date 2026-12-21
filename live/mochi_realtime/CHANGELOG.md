@@ -1,3 +1,36 @@
+# 0.4.0
+
+- Kurze Antworten, Störgeräusche und verspätete Transkripte werden getrennt behandelt. Die Anzeige erhält für die neuen Bewegungen ein Aufmerksamkeitssignal und die Stärke der gesprochenen Silben.
+
+# 0.3.9
+
+- Mochi kennt den Simulatorraum und kann im Gespräch auf die 23 neuen Aktionen Bezug nehmen.
+
+# 0.3.8
+
+- Die GPT-Live-Stimme gleicht die Lautstärke über jeweils 100 ms aus und erhält die Betonung innerhalb einer Silbe. Jede Antwort beginnt mit einer eigenen Pegelmessung.
+
+# 0.3.7
+
+- Der Sprachdienst meldet das Gesprächsende auch dann, wenn die Verbindung beim Aufräumen abbricht.
+
+# 0.3.6
+
+- Mochi gleicht wiederholte Wechsel zwischen lauten und leisen Wörtern innerhalb einer Antwort stärker aus.
+
+# 0.3.5
+
+- Mochi hebt leise Wörter an und nimmt die Dämpfung nach lauten Betonungen schneller zurück. Ein weicher Begrenzer fängt plötzliche Spitzen ab.
+
+# 0.3.4
+
+- Die Sprachanweisung übergibt das erforderliche Feld `delegation_id` auch bei eigenständigen Antworten.
+
+# 0.3.3
+
+- Mochi erklärt geduldig, scherzt gelegentlich und bleibt bei Hausbefehlen direkt.
+- Die Option `speech_model` ergänzt die direkte Realtime-Stimme um GPT-Live 1.1 mit sieben Stimmungen. Die Verbindung öffnet schon, während der Text entsteht. Werkzeuge warten nicht auf die Stimme.
+
 # 0.3.2
 
 - Die Erkennung der Zimmerklänge überspringt Zeitabschnitte mit zu wenig Signal für eine Übereinstimmung. Der Lautstärkeausgleich spart Rechenzeit bei Stille und unveränderter Lautstärke.

@@ -114,7 +114,7 @@ class Display:
                 if changed.is_set():
                     continue
                 elapsed = time.monotonic()-since
-                n = int(elapsed*RATE[phase]) if phase != "idle" else 0
+                n = int(elapsed*RATE[phase])
                 position = (since,phase,n)
                 if position != last:
                     x,y,tile = self.house.tile(phase,n)
@@ -125,7 +125,7 @@ class Display:
                 # Keep the original deadline. Missed frames are skipped, never
                 # queued, so a busy renderer cannot delay the next answer.
                 deadline = since + (n+1)/RATE[phase]
-                interval = 3 if phase=="idle" else max(.001,deadline-time.monotonic())
+                interval = max(.001,deadline-time.monotonic())
                 try:
                     await asyncio.wait_for(changed.wait(),interval)
                 except TimeoutError:

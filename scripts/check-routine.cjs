@@ -68,8 +68,8 @@ async function main(){
         counts.push([rooms.length-1,tones.length]);
         if(report)continue;
         assert(rooms.length>=13&&rooms.length<=28);
-        for(let i=0;i<rooms.length;i+=6){
-          const circuit=rooms.slice(i,i+6);
+        for(let i=0;i<rooms.length;i+=7){
+          const circuit=rooms.slice(i,i+7);
           assert.equal(new Set(circuit.map(e=>e.room)).size,circuit.length);
         }
         for(const [i,e] of rooms.entries()){

@@ -1,5 +1,5 @@
 name: Mochis Gesprächsanzeige
-version: "0.2.6"
+version: "0.3.2"
 slug: mochi_turn_display
 description: Spielt Mochis Gesprächsphasen als verschlüsseltes TECHO5-Dashboard ab.
 arch: [amd64, aarch64]

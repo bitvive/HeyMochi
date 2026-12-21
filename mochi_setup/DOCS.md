@@ -4,9 +4,23 @@ Dieses Setup richtet Mochis animiertes Zimmer auf dem eigenen Home Assistant ein
 
 **Privater Testumfang:** ein Echo Show 5 der ersten Generation (2019, H23K37, `checkers`) mit älterer Ausgangsfirmware und TECHO5 v1.6.66. Die genaue ursprüngliche Fire-OS-Version ist unbestätigt. Das öffentliche Setup ist eine Vorabversion. Für andere Geräte und Firmwarestände liegt kein privater Hardwaretest vor.
 
+## Mochis kleine Abenteuer
+
+Wähle eine der elf Geschichten. Mochi spielt die Szenen einmal in Folge und bleibt dann im Zimmer. Mit **Automatischer Alltag** setzt du ihren Rundgang fort. Bei reduzierter Bewegung zeigt Mochi zuerst ein Standbild. **Weiter** startet die Geschichte.
+
+Im Simulatorraum kannst du direkt auf das Simrig links, den Schreibtisch in der Mitte und die Lötecke rechts tippen. Mit **Vom Lötkolben zur Pole** spielt Mochi alle drei Stationen in der Reihenfolge Platine, Programmtest und Proberunde. Ihr Rätsel erklärt, was eine Schleife im Programm macht.
+
+## Mochis Mimik
+
+Tippe auf eine Wange, um ein Zwinkern auszulösen. Halte den Kopf gedrückt, ziehe leicht zur Seite und lass los. Unter **Mochis Mimik** kannst du 16 Reaktionen einzeln ausprobieren. **Gespräch vorspielen** verwendet bei eingeschaltetem Ton eine lokal verfügbare deutsche Browserstimme. Die Vorschau braucht weder ein Mikrofon noch einen API-Schlüssel.
+
+**Mit Mochi rätseln** beginnt im aktuellen Zimmer. Für jedes der sieben Zimmer gibt es eine Frage. Mochi gibt bei Bedarf einen Tipp und erklärt die Lösung. Ein Klick auf **Nächstes Zimmer** bringt euch zur nächsten Frage. Alles läuft lokal ohne Mikrofon, Zeitlimit und Punktestand.
+
+Die optionale App **Mochis Echtzeitstimme** verwendet standardmäßig `gpt-realtime-1.5`. Mit der Option `speech_model: gpt-live-1.1` übernimmt GPT-Live die Sprachausgabe mit sieben Stimmungen. Realtime verarbeitet weiterhin das Gespräch und die Werkzeuge. Für die zusätzliche Stimme wird je fertiger Antwort eine weitere API-Sitzung mit dem Antworttext geöffnet. Dadurch können zusätzliche Kosten und Wartezeit entstehen. Nach dem Speichern die App neu starten.
+
 ## Automatischer Alltag
 
-Mochi kocht die Suppe einmal, lässt sie kurz ziehen und rührt dann um. Im Ofuro entspannt er sich vor und nach dem Anstupsen der Yuzu. Für ein Buch nimmt er sich etwa 45 bis 73 Sekunden Zeit, für den Blick in den Himmel 35 bis 63 Sekunden. Kurze Pausen dauern rund 5 bis 10 Sekunden, längere rund 16 bis 26 Sekunden. Dabei bleibt Mochi an seinem Platz und schaut sich um.
+Mochi kocht die Suppe einmal, lässt sie kurz ziehen und rührt dann um. Im Ofuro entspannt sie sich vor und nach dem Anstupsen der Yuzu. Für ein Buch nimmt sie sich etwa 45 bis 73 Sekunden Zeit, für den Blick in den Himmel 35 bis 63 Sekunden. Kurze Pausen dauern rund 5 bis 10 Sekunden, längere rund 16 bis 26 Sekunden. Dabei bleibt Mochi an ihrem Platz und schaut sich um.
 
 Zwischen zwei automatischen Geräuschen liegen mindestens zwei Minuten. Die Weihnachtsglocken klingen von selbst nur in der Weihnachtsrunde. Von 21 bis 7 Uhr bleiben automatische Geräusche aus. Bis zur Nachtruhe um 22 Uhr reagieren die Motive beim Antippen weiterhin mit ihren gewohnten Klängen. Gespräche und Erinnerungen behalten ihre eigenen Signale.
 
@@ -14,7 +28,7 @@ Zwischen zwei automatischen Geräuschen liegen mindestens zwei Minuten. Die Weih
 
 Vom ersten Advent bis einschließlich 6. Januar nach Berliner Zeit ist das Haus geschmückt. Zwölf saisonale Tätigkeiten ergänzen den Alltag. Tippe auf den Weihnachtsbaum oder die Geschenke, das Lebkuchenhaus oder die Orangenscheiben, die Kerzen oder den Badkranz, die Papiersterne oder die Schneekugel, die Strümpfe oder die rote Schleife links im Waschraum, die Dachpakete oder den Kranz am Auto.
 
-Mit **Weihnachtsrunde · 30 Min.** besucht Mochi tagsüber alle sechs Zimmer. In der Raumansicht blendet ein Tipp die Schaltfläche ein. Pause hält die Restzeit an. Eine einzeln gewählte Tätigkeit über ihre Schaltfläche, der Mittagsschlaf und die Nachtruhe beenden die Runde. Nach 30 Minuten setzt Mochi den automatischen Alltag fort.
+Mit **Weihnachtsrunde · 30 Min.** besucht Mochi tagsüber alle sieben Zimmer. In der Raumansicht blendet ein Tipp die Schaltfläche ein. Pause hält die Restzeit an. Eine einzeln gewählte Tätigkeit über ihre Schaltfläche, der Mittagsschlaf und die Nachtruhe beenden die Runde. Nach 30 Minuten setzt Mochi den automatischen Alltag fort.
 
 Für die Live-Ansicht mit saisonalem Gesprächskontext gehören Anzeige und Echtzeitstimme ab Version 0.2.3 zusammen. Die gespeicherte Zimmeradresse kann bleiben. Zum Testen lassen sich `fest=an` oder `fest=aus` als URL-Parameter ergänzen. `?fest=an&runde=30` öffnet die Weihnachtsrunde tagsüber auch außerhalb der Saison.
 

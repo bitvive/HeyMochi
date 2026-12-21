@@ -1,6 +1,7 @@
 """One TECHO5 manual input turn. Never store recordings or transcript text."""
 import asyncio
 from array import array
+from collections import deque
 import base64
 import math
 import json
@@ -14,7 +15,16 @@ import webrtcvad
 FRAME = 960  # 20 ms, 24 kHz mono signed PCM16
 TRANSCRIPT_WAIT = 1.4
 # Only a whole, isolated fragment is suspicious. "Ob das geht?" is a question.
-FRAGMENTS = {"", "ob", "hey mochi", "hey motschi", "hey mochi hey mochi"}
+WAKE = re.compile(r"(?:(?:hey|hi|hei) (?:mochi|motschi|motchi|moschi|moshi|motsi|motzi|mo tschi) ?){1,3}")
+FRAGMENTS = {"", "ob"}
+
+
+def fragment(words):
+    return words in FRAGMENTS or bool(WAKE.fullmatch(words))
+
+
+def normalize(text):
+    return " ".join(re.findall(r"\w+", (text or "").casefold()))
 
 
 def load_cues():
@@ -29,6 +39,21 @@ def load_cues():
 
 
 LAGS, CUES = load_cues()
+
+
+def _cue_parts():
+    # 120 ms fingerprints used only for the listening animation. Short
+    # prefixes can arrive well before the final whole-turn cue rejection.
+    step = len(LAGS)
+    for cue in CUES:
+        for i in range(0, len(cue)-5*step, step):
+            fragment = cue[i:i+6*step]
+            norm = math.sqrt(math.sumprod(fragment, fragment))
+            if norm > .03:
+                yield [value/norm for value in fragment]
+
+
+CUE_PARTS = tuple(_cue_parts())
 
 
 def speech_frames(features, speech):
@@ -78,6 +103,9 @@ class Evidence:
         self.levels = []
         self.features = []
         self.voiced = []
+        self.last_speech = -1
+        self.recent_voice = 0
+        self.skip_cue_until = 0
 
     def feed(self, pcm):
         data = self.tail + pcm
@@ -93,15 +121,52 @@ class Evidence:
                 samples[::3], samples[1::3], samples[2::3])))
             frame = band.tolist()
             rms = math.sqrt(math.sumprod(frame, frame) / len(frame))
-            self.levels.append(rms)
+            # A DC drift (brown noise, rumbling fan) can look like high
+            # energy to a hangover frame even when the signal barely moves.
+            ac = math.sqrt(max(0, rms*rms - (sum(frame)/len(frame))**2))
+            self.levels.append(ac)
             # Short-time autocorrelation distinguishes the pitch and rhythm
             # of our own chimes from speech with a similar volume envelope.
             level = max(1, rms)
             for lag in LAGS:
                 value = math.sumprod(frame[:160-lag], frame[lag:])
                 self.features.append(value / ((160-lag)*level))
+            self.recent_voice = (self.recent_voice << 1) & 4095
             if self.vad.is_speech(band.tobytes(), 8000):
-                self.voiced.append(len(self.levels)-1)
+                i = len(self.levels)-1
+                self.voiced.append(i)
+                # Speculative live speech must yield to words which follow a
+                # pause. Avoid treating the VAD's silent hangover as new words.
+                if ac >= max(28, 1.65*min(self.levels[max(0,i-24):i+1])):
+                    self.last_speech = i
+                    self.recent_voice |= 1
+
+    def attending(self):
+        # Six active windows in 240 ms. A brief click or the VAD's quiet
+        # hangover can't make the actor bob. This never changes acceptance.
+        if (self.recent_voice.bit_count() < 6 or not self.recent_voice & 3
+                or len(self.levels) < self.skip_cue_until):
+            return False
+        n = len(self.levels)
+        if self._cue(0, .88):
+            self.skip_cue_until = n+6
+            return False
+        # A percussive cue may have a short gap or a soft tail. Look back
+        # only if we already heard a cue, never delay unrelated speech.
+        if (self.skip_cue_until and n < self.skip_cue_until+6
+                and (self._cue(3, .94) or self._cue(6, .94))):
+            self.skip_cue_until = n+3
+            return False
+        return True
+
+    def _cue(self, back, fraction):
+        end = len(self.features)-back*len(LAGS)
+        count = 6*len(LAGS)
+        if end < count:
+            return False
+        recent = self.features[end-count:end]
+        threshold = fraction*math.sqrt(math.sumprod(recent, recent))
+        return threshold > 0 and any(math.sumprod(recent, part) >= threshold for part in CUE_PARTS)
 
     def verdict(self):
         if not self.levels:
@@ -128,6 +193,11 @@ class Listener:
         self.item_id = None
         self.ready = asyncio.Event()
         self.reject = False
+        self.serial = 0
+        self.outstanding = deque()
+        self.discard_ack = set()
+        self.caption = ""
+        self.waited = False
 
     def configure(self, session):
         audio = session.get("audio", {}).get("input")
@@ -143,22 +213,38 @@ class Listener:
                 transcription.setdefault("language", "de")
 
     def observe(self, event):
-        kind = event.get("type")
-        if self.pending != "check":
+        if not self.enabled:
             return True
+        kind = event.get("type")
         if kind == "input_audio_buffer.committed":
-            self.item_id = event.get("item_id")
-        elif self.item_id and event.get("item_id") == self.item_id:
-            if kind == "conversation.item.input_audio_transcription.completed":
-                words = " ".join(re.findall(r"\w+", (event.get("transcript") or "").casefold()))
-                self.reject = words in FRAGMENTS
+            # A clear can cross the acknowledgement for the previous commit.
+            # Consume it in order, never bind it to a new question.
+            serial = self.outstanding.popleft() if self.outstanding else None
+            if serial == self.serial:
+                self.item_id = event.get("item_id")
+            elif serial in self.discard_ack:
+                self.discard_ack.discard(serial)
+                # The book must consume this acknowledgement in sequence too.
+                # The reader deletes the stale item before forwarding anything.
+                return False
+        elif kind and kind.startswith("conversation.item.input_audio_transcription."):
+            if not self.item_id or event.get("item_id") != self.item_id or self.reject:
+                return False
+            if kind.endswith((".completed", ".failed")) and self.ready.is_set():
+                return False
+            if kind.endswith(".completed"):
+                words = normalize(event.get("transcript"))
+                self.reject = ((self.pending == "check" and fragment(words))
+                               or (self.pending == "clear" and bool(WAKE.fullmatch(words))))
+                if not self.reject:
+                    self.caption = (event.get("transcript") or "").strip()[:320]
                 self.ready.set()
                 return not self.reject
-            if kind == "conversation.item.input_audio_transcription.failed":
+            if kind.endswith(".failed"):
                 self.ready.set()
-            if kind == "conversation.item.input_audio_transcription.delta":
+            if kind.endswith(".delta") and self.pending == "check":
                 return False
-        elif kind == "error":
+        elif kind == "error" and self.pending:
             self.ready.set()
         return True
 
@@ -170,8 +256,19 @@ class Listener:
             self.evidence.feed(base64.b64decode(event["audio"], validate=True))
         elif kind == "input_audio_buffer.clear":
             self.evidence = Evidence()
-            self.pending = None
+            if self.pending in ("clear", "check"):
+                if self.item_id:
+                    await upstream.send_json({"type":"conversation.item.delete", "item_id":self.item_id})
+                elif self.serial in self.outstanding:
+                    self.discard_ack.add(self.serial)
+            self.pending = self.item_id = None
+            self.serial += 1
+            self.caption = ""
+            self.ready.set()
         elif kind == "input_audio_buffer.commit":
+            self.serial += 1
+            self.waited = False
+            self.caption = ""
             self.pending = self.evidence.verdict()
             self.evidence = Evidence()
             self.item_id = None
@@ -180,14 +277,20 @@ class Listener:
             if self.reject:
                 await upstream.send_json({"type": "input_audio_buffer.clear"})
                 return False
+            self.outstanding.append(self.serial)
         elif kind == "response.create" and self.pending:
             if self.pending == "check" and self.transcribes:
+                self.waited = True
                 try:
                     await asyncio.wait_for(self.ready.wait(), TRANSCRIPT_WAIT)
                 except TimeoutError:
                     pass  # speech was detected, so a slow caption must not lose the request
             self.pending = None
             if self.reject:
+                # Remove the committed noise from upstream conversational context.
+                if self.item_id:
+                    await upstream.send_json({"type": "conversation.item.delete", "item_id": self.item_id})
+                    self.item_id = None
                 # The device already stopped its mic. Complete the turn silently,
                 # also releasing a paused playback after a false interruption.
                 rid = "local_" + uuid.uuid4().hex

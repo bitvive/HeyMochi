@@ -34,6 +34,10 @@
 !payload/www/heymochi/assets/haus/schlafzimmer-fest.webp
 !payload/www/heymochi/assets/haus/schlafzimmer-klein.webp
 !payload/www/heymochi/assets/haus/schlafzimmer.webp
+!payload/www/heymochi/assets/haus/simulator-fest-klein.webp
+!payload/www/heymochi/assets/haus/simulator-fest.webp
+!payload/www/heymochi/assets/haus/simulator-klein.webp
+!payload/www/heymochi/assets/haus/simulator.webp
 !payload/www/heymochi/assets/haus/teeschale.webp
 !payload/www/heymochi/assets/haus/teetisch.webp
 !payload/www/heymochi/assets/haus/waschraum-fest-klein.webp
@@ -54,8 +58,10 @@
 !payload/www/heymochi/assets/toene/wecklaut.wav
 !payload/www/heymochi/assets/toene/zuhoeren.wav
 !payload/www/heymochi/gegenstaende.js
+!payload/www/heymochi/geschichten.js
 !payload/www/heymochi/haus.js
 !payload/www/heymochi/index.html
+!payload/www/heymochi/mimik.js
 !payload/www/heymochi/mochi.js
 !payload/www/heymochi/setup.css
 !payload/www/heymochi/setup.html

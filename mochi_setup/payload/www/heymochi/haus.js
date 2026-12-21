@@ -23,7 +23,7 @@
     },
     waschraum: {
       label:'Waschraum', alt:'Wäschekorb und cremefarbene Waschmaschine neben einem steinernen Waschbecken',
-      hint:'Tippe auf Wäschekorb oder Waschmaschine, damit Mochi sein Tuch faltet.', entry:'waesche',
+      hint:'Tippe auf Wäschekorb oder Waschmaschine, damit Mochi ihr Tuch faltet.', entry:'waesche',
       actions:['waesche','socken','ruhen'], window:[299,68,339,54], floor:375,
       stations:[['waesche',698,326,59,48],['waesche',806,263,78,87,'rect']]
     },
@@ -32,6 +32,12 @@
       hint:'Tippe auf Kühlschrank oder Brett zum Kochen, auf den Topf zum Umrühren.', entry:'kochen',
       actions:['kochen','ruehren','ruhen'], window:[312,82,379,117], floor:340,
       stations:[['kochen',266,261,53,62,'rect'],['kochen',547,235,65,21,'rect'],['ruehren',695,213,50,26]]
+    },
+    simulator: {
+      label:'Simulator', alt:'Simrig mit Rennsitz, Entwicklerplatz mit silbernem Laptop und eine Lötecke',
+      hint:'Tippe auf die Lötecke, den Schreibtisch oder das Simrig.', entry:'simrig',
+      actions:['ruhen'], window:[429,83,234,48],floor:340,
+      stations:[['simrig',228,220,140,105,'rect'],['entwickeln',541,200,163,58,'rect'],['loeten',836,187,115,67,'rect']]
     },
     garage: {
       label:'Garage', alt:'Mintgrüner kleiner Kei-Wagen in einer Holzgarage mit Blick ins verschneite Tal',
@@ -155,9 +161,18 @@
         steps=[...part('muetze'),...(variant?['socken',pause(),'waesche']:['waesche',pause(),'socken']),
           pause(),...part('stiefel')];
         break;
+      case 'simulator':
+        steps=[];
+        break;
       case 'garage':
         steps=['polieren',linger(),{id:'polieren',loops:1},pause(),...part('beladen'),...part('glocken')];
         break;
+    }
+    if(!tour||room==='simulator'){
+      const options=window.MochiGeschichten.byRoom[room];
+      const story=options[variant%options.length];
+      if(room==='simulator')steps.push(story.ids[0],pause(),story.ids[1],pause(),story.ids[2]);
+      else steps.push(...story.ids);
     }
     if(room!=='bad'){
       if(steps.at(-1).id==='ruhen')steps.pop();

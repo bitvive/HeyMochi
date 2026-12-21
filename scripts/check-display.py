@@ -25,6 +25,8 @@ import server
 import house
 
 ROOMS = [
+    ("simulator", "simrig", 153, 277),
+    ("simulator", "entwickeln", 421, 357),
     ("winterstube", "lesen", 252, 415),
     ("bad", "baden", 649, 312),
     ("kueche", "kochen", 347, 355),
@@ -121,7 +123,10 @@ async def run():
                     await h.prepare()
                 for phase,duration in (("listening",1.56),("processing",1.12),("responding",2.4),
                                        ("listening",.86),("responding",1.63),("idle",1.06)):
-                    h.cue({"phase":phase})
+                    mood = ("frech", "muffelig", "sanft", "sachlich", "staunen", "stolz", "warm")[i%7]
+                    h.cue({"phase":phase, "mood":mood})
+                    if not args.baseline:
+                        assert h.mood == (mood if phase == "responding" else None)
                     key = (display.since,display.phase)
                     if phase=="responding":
                         for j in range(24):
@@ -136,6 +141,13 @@ async def run():
                         times[key[1]].append(1000*(right[0]-left[0]))
                     if not args.baseline and phase=="listening" and duration<1:
                         assert not h.beats and h.envelope==0
+                if not args.baseline:
+                    assert display.phase == "idle"
+                    key = (display.since, "idle")
+                    await asyncio.sleep(2.1)
+                    idle_frames = packets[key]
+                    assert len(idle_frames) >= 7 and len({r[2] for r in idle_frames}) >= 2, "frozen idle"
+                    print(json.dumps({"idle_frames": len(idle_frames), "distinct": len({r[2] for r in idle_frames})}))
                 print(json.dumps({"cycle":i+1,"room":room,"frames":sum(map(len,packets.values()))}),flush=True)
             assert backgrounds>=args.cycles
             for phase,intervals in sorted(times.items()):

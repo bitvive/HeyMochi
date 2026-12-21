@@ -9,7 +9,13 @@ The HeyMochi Home Assistant repository offers two optional apps for a paired Sho
 5. Create an automation from **Mochis Himmel**, select your home's weather entity and the installed display app and run its actions once. It sends the weather and solar position every five minutes and when the weather changes.
 6. Generate a random webhook ID, for example with `openssl rand -hex 24`. Set it as `return_webhook` in the display app, restart that app, and use the same ID in **Nach GPT Live in Mochis Haus zurückkehren**. Select the Show's Browser Showing sensor and its ESPHome add-on command. The local webhook lets the browser resume after a conversation.
 
-On one first-generation Show 5 running TECHO5 v1.6.66, Mochi named the garage and the mint-green car during a voice conversation. An audible “Hey Mochi” woke him from a nap on the futon. The browser resumed automatically after each conversation. The scheduled nap was about 47 minutes and was interrupted for the test. The complete setup installer was verified separately using simulated device discovery.
+On one first-generation Show 5 running TECHO5 v1.6.66, Mochi named the garage and the mint-green car during a voice conversation. An audible “Hey Mochi” woke her from a nap on the futon. The browser resumed automatically after each conversation. The scheduled nap was about 47 minutes and was interrupted for the test. The complete setup installer was verified separately using simulated device discovery.
+
+## Expressive voice
+
+Version 0.4.0 uses the same playful, helpful character in both modes. Keep `speech_model` at `gpt-realtime-1.5` for direct Realtime audio. Set it to `gpt-live-1.1` and restart the voice app for expressive speech with Juni. Use display 0.2.7 to see all seven reply moods. Existing app options without this field keep direct audio.
+
+Realtime handles the microphone, conversation and tools. With GPT-Live enabled the relay opens a second connection during text generation. It forwards tool calls immediately. Only completed answers are sent to Live for speech, with delivery instructions and silent audio for timing. The extra session can add latency and API charges. Test playback, interruptions and device confirmations on your hardware. If speech fails, check the device state before repeating an action.
 
 ## Moving from local ZIP apps
 

@@ -31,9 +31,17 @@ conditions:
     value_template: >-
       {{ is_state(browser, 'off') and trigger.json is defined
          and trigger.json.turn is defined
-         and (as_timestamp(states[browser].last_changed) - trigger.json.turn | float(0) / 1000) | abs < 8 }}
+         and (trigger.json.turn | float(0)) > 0
+         and (
+           (as_timestamp(states[browser].last_changed) - trigger.json.turn | float(0) / 1000) | abs < 8
+           or (
+             as_timestamp(states[browser].last_changed) <= as_timestamp(this.attributes.last_triggered | default(none), 0)
+             and 0 <= as_timestamp(now()) - as_timestamp(this.attributes.last_triggered | default(none), 0) < 600
+           )
+         ) }}
 actions:
-  - delay: "00:00:02"
+  - delay:
+      milliseconds: 450
   - repeat:
       count: 4
       sequence:

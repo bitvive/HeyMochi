@@ -9,13 +9,15 @@
   <meta name="theme-color" content="#f7f3eb">
   <title>Mochis Winterstube</title>
   <link rel="icon" href="assets/haus/mochi.png">
-  <link rel="stylesheet" href="zimmer.css?v=d1cef530de9bef01">
-  <script defer src="mochi.js?v=1bb9ffba41fc6c28"></script>
-  <script defer src="haus.js?v=6dbf4e01a84a916e"></script>
+  <link rel="stylesheet" href="zimmer.css?v=e3cb5923d73f4de6">
+  <script defer src="mochi.js?v=32146e1ea4dd0303"></script>
+  <script defer src="mimik.js?v=832c2c226ffb98c1"></script>
+  <script defer src="haus.js?v=4d183c6f71a1c9da"></script>
   <script defer src="gegenstaende.js?v=8edb296e51ed7364"></script>
   <script defer src="tageslicht.js?v=0f0c8e2ac5fcdbd3"></script>
-  <script defer src="weihnachten.js?v=4ececdf2f48b6cb6"></script>
-  <script defer src="zimmer.js?v=97cfddb7856e23ca"></script>
+  <script defer src="weihnachten.js?v=60e873f93db1a7c0"></script>
+  <script defer src="geschichten.js?v=79a3758508369f70"></script>
+  <script defer src="zimmer.js?v=9d3531bfab9039ec"></script>
 </head>
 <body>
   <main>
@@ -35,16 +37,33 @@
       <button id="tour-display" type="button" aria-pressed="false" hidden>Weihnachtsrunde · 30 Min.</button>
       <button id="back" type="button" aria-label="Raumansicht verlassen" title="Raumansicht verlassen">Zurück</button>
     </section>
+    <section id="puzzle" aria-label="Rätseln mit Mochi" hidden>
+      <p id="question" tabindex="-1"></p>
+      <div class="reply"><div id="answers" class="choices"></div>
+        <button type="button" id="end-riddle">Beenden</button>
+      </div>
+    </section>
     <nav id="rooms" aria-label="Zimmer auswählen"></nav>
     </div>
     <div class="scene-controls">
       <p class="activity"><span class="dot" aria-hidden="true"></span><span id="status" role="status">Zimmer lädt …</span></p>
       <span class="weather" id="weather"></span>
       <button id="wake" type="button" hidden>Sanft wecken</button>
-      <button id="tour" type="button" aria-pressed="false" hidden title="Mochi besucht tagsüber alle sechs Zimmer. Nach 30 Minuten geht sein Alltag weiter.">Weihnachtsrunde · 30 Min.</button>
+      <button id="tour" type="button" aria-pressed="false" hidden title="Mochi besucht tagsüber alle sieben Zimmer. Nach 30 Minuten geht ihr Alltag weiter.">Weihnachtsrunde · 30 Min.</button>
       <button id="auto" type="button" aria-pressed="true"><span class="switch" aria-hidden="true"></span>Automatischer Alltag</button>
     </div>
     <section class="actions" aria-label="Animationen auswählen">
+      <fieldset class="stories">
+        <legend>Mochis kleine Abenteuer</legend>
+        <div id="stories"></div>
+      </fieldset>
+      <fieldset class="expressions">
+        <legend>Mochis Mimik</legend>
+        <div class="play"><p>Tippe auf eine Wange zum Zwinkern. Halte Mochi gedrückt und lass sie wieder los.</p>
+          <button type="button" id="riddle" aria-controls="puzzle">Mit Mochi rätseln</button>
+        </div>
+        <div class="choices" id="gestures"></div>
+      </fieldset>
       <fieldset id="christmas" hidden><legend>Weihnachten</legend><div class="choices" id="festive"></div></fieldset>
       <fieldset><legend>Alltag</legend><div class="choices" id="daily"></div></fieldset>
       <fieldset><legend>Assistenz</legend><div class="choices" id="assist"></div></fieldset>

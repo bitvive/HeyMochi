@@ -15,14 +15,16 @@
   function blink(t, center, width = .20) {
     return ease(Math.abs(t-center)/(width*.5));
   }
-  const hopScale=[[0,1],[.14,.875],[.245,1.115],[.45,1.005],[.705,1.075],[.79,.835],[.91,1.028],[1,1]];
+  const hopScale=[[0,1],[.14,.82],[.245,1.17],[.45,1.005],[.705,1.075],[.79,.777],[.91,1.061],[1,1]];
   function hop(t) {
     const air = clamp((t-.17)/.565);
     return {
       // Move most of the distance in free flight. Smooth the contact at both ends.
       progress: .68*air+.32*ease(air),
       lift: 4*air*(1-air),
-      stretch: keys(t,hopScale)
+      stretch: keys(t,hopScale),
+      roll: keys(t,[[0,0],[.15,-.55],[.29,.5],[.5,0],[.73,-.68],[.82,1],[.93,-.35],[1,0]]),
+      sway: keys(t,[[0,0],[.14,-4],[.31,-7],[.67,1],[.79,7],[.94,-2],[1,0]])
     };
   }
   // Coordinates use the Echo Show 5's 960 × 480 room.
@@ -57,7 +59,7 @@
     kalender:  { label:'Terminerinnerung', group:'Planung', duration:3.6 }
   };
   const assets = {};
-  const files = {body:'koerper',left:'auge-links',right:'auge-rechts',tea:'teeschale',
+  const files = {left:'auge-links',right:'auge-rechts',tea:'teeschale',
     book:'buch',cushion:'kissen',table:'teetisch'};
   function loadAsset(img,file,ready,failed) {
     const url='assets/haus/'+file+'.webp';
@@ -92,14 +94,21 @@
       loadAsset(img,files[name],()=>{assets[name]=img;resolve();},reject);
     });
   }
-  const actorReady=Promise.all(['body','left','right'].map(loadImage));
+  const actorReady=Promise.all(['left','right'].map(loadImage));
   const propsReady=Promise.allSettled(['tea','book','cushion','table'].map(loadImage));
   const ready=Promise.all([actorReady,propsReady]);
-  function pose(id, time) {
+  function pose(id,time) {
+    const E=window.MochiMimik, cycle=E.period(id);
+    const at=delay=>basePose(id,time>=delay?time-delay:
+      (id==='aufwachen'||id==='erledigt'?0:(cycle+(time-delay)%cycle)%cycle));
+    return E.articulate(at(0),at(.073),at(.164),id);
+  }
+  function basePose(id, time) {
     const t=time%activities[id].duration, p=t/activities[id].duration;
     const a={dx:0, lift:0, stretch:1+.012*wave(p), angle:0, gazeX:0, gazeY:0,
       eyeH:1, eyeW:1, asym:0, lids:1, happy:false, cup:0, page:0, sparkle:0, signal:0};
-    if(activities[id].pose){activities[id].pose(a,p);return a;}
+    if(activities[id].play){window.MochiMimik.express(a,id,p,time);activities[id].play(a,p);return a;}
+    if(activities[id].pose){activities[id].pose(a,p);return window.MochiMimik.express(a,id,p,time);}
     switch(id){
       case 'ruhen': {
         // A short glance, a longer fixation, then a look back. Breathing,
@@ -107,10 +116,10 @@
         const beat=time%13.7;
         const look=keys(beat,[[0,0],[1.3,0],[1.52,6],[3.3,6],[3.54,1],[6,1],[6.22,-7],
           [8.52,-7],[8.72,-3],[10.4,-3],[10.62,3],[12.52,3],[12.86,0]]);
-        a.gazeX=look+.8*wave(time/4.7);
-        a.gazeY=2.2*wave(time/7.9)-3*ease(Math.abs(look)/7);
-        a.angle=1.65*wave((time-.4)/8.6)+.65*wave(time/5.2);
-        a.stretch+=.005*wave(time/3.7);
+        a.gazeX=look+.8*wave(time*6/27.4);
+        a.gazeY=2.2*wave(time*3/27.4)-3*ease(Math.abs(look)/7);
+        a.angle=1.65*wave((time-.4)*3/27.4)+.65*wave(time*5/27.4);
+        a.stretch=1+.015*wave(time*5/27.4)+.007*wave(time*7/27.4);
         a.lids=blink(beat,3.43,.2)*blink(beat,8.64,.18)*blink(beat,8.94,.15)*blink(beat,12.7,.22);
         break;
       }
@@ -185,19 +194,9 @@
         a.gazeX=9; a.gazeY=-6+3*wave(p*5)*rub;
         a.happy=true; a.lids=(1-bounce.lift)*blink(p,.19,.04); break;
       }
-      case 'zuhoeren':
-        a.angle=keys(p,[[0,0],[.075,-9],[.13,-6],[.58,-7],[.8,-2],[1,0]]);
-        a.stretch=1+.045*Math.sin(Math.PI*p)+.032*wave(p*2);
-        a.eyeH=1.10; a.eyeW=1.05;
-        a.gazeY=-2; a.lids=blink(p,.84,.058); break;
-      case 'denken':
-        a.angle=-4+4*wave(p); a.gazeX=keys(p,[[0,0],[.2,-9],[.52,-8],[.66,8],[.87,8],[1,0]]);
-        a.gazeY=-6; a.eyeH=.88; a.asym=.14*Math.sin(Math.PI*p); a.lids=blink(p,.57,.07); break;
-      case 'antworten':
-        a.syllable=(.5+.5*wave(p*11+.13*wave(p*3)))*(.55+.45*wave(p*2));
-        a.stretch=1+.023*wave(p*3)+.013*wave(p*5)+.028*a.syllable;
-        a.angle=2.2*wave(p*2)+.55*wave(p*5);
-        a.gazeY=2*wave(p*3); a.eyeH=1+.055*wave(p*3); a.lids=blink(p,.76,.065); break;
+      case 'zuhoeren': case 'denken': case 'antworten':
+        // The entire conversation pose is scored in MochiMimik.attentive.
+        break;
       case 'unklar':
         a.angle=-9+2*wave(p); a.gazeY=4; a.asym=.14; a.lids=blink(p,.72,.10); break;
       case 'licht':
@@ -223,25 +222,7 @@
         a.happy=true; a.sparkle=Math.sin(Math.PI*clamp((p-.26)/.53)); break;
       }
     }
-    return a;
-  }
-  function eye(c, img, x, y, openness, a) {
-    c.save(); c.translate(x+a.gazeX, y+a.gazeY+12*(1-openness));
-    // Narrow the painted iris into the lid instead of swapping it for a line.
-    const ink=1-ease((openness-.065)/.19);
-    const alpha=c.globalAlpha;
-    if(ink<1){
-      c.globalAlpha=alpha*(1-ink);
-      const w=54*a.eyeW, h=54*openness;
-      c.drawImage(img,-w/2,-h/2,w,h);
-    }
-    if(ink>0){
-      c.globalAlpha=alpha*ink;
-      const curve=5-16*Number(a.happy), blend=1-clamp(openness/.22);
-      c.strokeStyle='#141019'; c.lineCap='round'; c.lineWidth=3.0+1.1*blend;
-      c.beginPath(); c.moveTo(-20,1); c.quadraticCurveTo(0,curve*blend,20,1); c.stroke();
-    }
-    c.restore();
+    return window.MochiMimik.express(a,id,p,time);
   }
   function object(c, img, x, y, width, opacity=1) {
     if(!img)return;
@@ -329,13 +310,14 @@
     }
     c.restore();
   }
-  function speechMarks(c,id,p,syllable) {
+  function speechMarks(c,id,p,a,side) {
     c.save(); c.strokeStyle='#f9e3b9'; c.lineCap='round';
     const alpha=c.globalAlpha;
     for(let i=0;i<3;i++){
-      const pulse=id==='antworten'?.32+.32*wave(p*7-i*.18)+.36*syllable:.5+.5*wave(p-i*.18);
+      const pulse=id==='antworten'?.32+.32*wave(p*7-i*.18)+.36*a.syllable:.5+.5*wave(p-i*.18);
       c.globalAlpha=alpha*(.5+.45*pulse);
-      const x=88+i*9, y=-135-i*2;
+      const reach=100/Math.sqrt(a.stretch)+Math.max(0,side*(1.9*a.angle+a.sway*.5));
+      const x=side*(8+reach+i*9), y=-145-i*2;
       c.beginPath(); c.moveTo(x,y); c.lineTo(x,y-5-pulse*(id==='antworten'?17:8));
       c.lineWidth=6; c.strokeStyle='#796050'; c.stroke();
       c.lineWidth=3; c.strokeStyle='#ffe9b9'; c.stroke();
@@ -350,23 +332,23 @@
     const onCushion=id==='schlafen' && !movement.onFuton;
     if(onCushion)object(c,assets.cushion,0,6,180);
     const padding=movement.padding??(onCushion?14:0);
-    c.save(); c.translate(a.dx,-lift-padding); c.rotate((a.angle+(movement.angle||0))*Math.PI/180);
+    const angle=(a.angle+(movement.angle||0))*Math.PI/180;
+    c.save();c.translate(a.dx,-lift-padding);c.rotate(angle);
     c.scale(sx,sy);
-    c.drawImage(assets.body,-100,-186.7,200,186.7);
-    eye(c,assets.left,-39.1,-124.4,a.lids*(a.eyeH+a.asym),a);
-    eye(c,assets.right,39.7,-124.4,a.lids*(a.eyeH-a.asym),a);
+    window.MochiMimik.draw(c,a,sy,angle,assets);
     c.restore();
-    if(propVisibility>0)accessory(c,id,time,a,propVisibility,movement.clock);
+    if(propVisibility>0)accessory(c,id,time,a,propVisibility,movement.clock,movement.speechSide);
   }
-  function accessory(c,id,time,a,opacity,clockTime) {
+  function accessory(c,id,time,a,opacity,clockTime,speechSide=1) {
     c.save(); c.globalAlpha*=opacity;
     const p=(time%activities[id].duration)/activities[id].duration;
+    if(activities[id].paint)activities[id].paint(c,p,a);
     if(id==='tee'){
       teaTable(c,clockTime??time,a.cup);
     }else if(id==='schlafen'||id==='mittagsschlaf'){
       sleepLetters(c,p);
     }else if(id==='antworten'||id==='zuhoeren'){
-      speechMarks(c,id,p,a.syllable);
+      speechMarks(c,id,p,a,speechSide);
     }else if(activities[id].group==='Planung'){
       planner(c,id,p);
     }else if(id==='lesen'){

@@ -1,3 +1,18 @@
+# 0.6.0
+
+- Sieben Zimmer und elf Geschichten, natürliche Blickwechsel und ein kurzes Nicken in Sprechpausen. Setup nach dem Update einmal starten und beide optionalen Apps aktualisieren.
+
+![Vorher und nachher](https://raw.githubusercontent.com/bitvive/HeyMochi/setup-v0.6.0/docs/media/mochi-dialog.gif)
+
+# 0.5.5
+
+- Der Simulatorraum ergänzt das Haus. Elf neue Geschichten lassen sich direkt auswählen und laufen im Alltag.
+
+# 0.5.4
+
+- Unter „Mochis Mimik“ stehen 16 Gesichtsausdrücke zur Wahl. Mochi reagiert auf Berührungen an Kopf und Wangen und federt beim Loslassen zurück.
+- Die lokale Gesprächsvorschau zeigt fünf Beispiele. Das Paket enthält Anzeige 0.2.7 und Stimme 0.3.4.
+
 # 0.5.3
 
 - Die Zimmeransicht lädt fehlende Raumbilder und Dekoration erneut und aktualisiert die Bedienelemente nur bei Änderungen.

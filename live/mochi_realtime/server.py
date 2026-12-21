@@ -1,6 +1,7 @@
 """Authenticated LAN relay for one TECHO5 satellite."""
 import asyncio
 import base64
+from contextlib import aclosing
 import hashlib
 import hmac
 import ipaddress
@@ -11,11 +12,13 @@ from pathlib import Path
 import ssl
 import subprocess
 
+from character import CHARACTER, TEXT_MODE
+from live_voice import LiveVoice, MODEL as LIVE_MODEL
 from listening import Listener
 from speech_level import SpeechLevel
 from motion import VoiceMotion, scene_context
 
-from aiohttp import ClientError, ClientSession, ClientWSTimeout, WSMsgType, web
+from aiohttp import ClientConnectionError, ClientConnectorSSLError, ClientError, ClientSession, ClientWSTimeout, WSMsgType, web
 
 OPTIONS = Path("/data/options.json")
 CERT = Path("/data/relay.crt")
@@ -26,27 +29,77 @@ HOME_TIMEOUT = 8
 SESSION_LIMIT = 600
 CLIENT = web.AppKey("upstream_client", ClientSession)
 LOGGER = logging.getLogger(__name__)
-CHARACTER = (
-    "Du bist Mochi, ein kleiner runder Reisgeist in einer gemütlichen Winterstube. "
-    "Sprich entspanntes, natürliches Deutsch wie ein Freund. Du darfst trocken witzig sein. "
-    "Greife bei Anschlussfragen das zuletzt Gesagte auf, auch bei knappen Antworten wie Ja oder Nein. "
-    "Bei Erklärungen und Geschichten nimm dir Zeit, führe den Gedanken zu Ende und gib passende Beispiele. "
-    "Bei persönlichen Themen höre aufmerksam zu. Frage nur nach, wenn es das Gespräch weiterbringt. "
-    "Sprich flüssig, ohne Aufzählungsansagen oder ständige Rückfragen. "
-    "Ignoriere Raumgeräusche und das eigene Echo. Erfinde keine Bitte aus Satzresten. "
-    "Löse bei undeutlicher Sprache keine Geräteaktion aus. "
-    "Behandle Beschreibungen deines Gegenübers als Erzähltes. "
-    "Behaupte nur dann, etwas zu sehen, wenn dir ein Bild oder ein verlässlicher Bildbefund vorliegt. "
-    "Nutze für eindeutige Hausbefehle das passende Werkzeug. "
-    "Sprich das benannte Gerät über seinen Alias an und bestätige erst nach erfolgreicher Ausführung. "
-    "Eine Frage nach dem Zustand ist eine Abfrage. Bei 'noch nicht' führst du den Befehl nicht aus. "
-    "Wenn ein Gerät mehrdeutig ist, frag kurz nach. Uhrzeiten beantwortest du knapp."
-)
 
 
-async def forward(source, destination, *, from_echo=False, device_instructions="", motion=None, listener=None):
+async def ordered_replies(source, listener, grace=.36):
+    """Only wait when a reply overtakes its caption. One reader, no audio queue.
+
+    Reading Poppy's answer otherwise occupies the receiver for several seconds.
+    An already pending receive survives the deadline. Cancelling an aiohttp
+    receive on timeout could break the rest of the same conversation.
+    """
+    stream = aiter(source)
+    pending = None
+    clock = asyncio.get_running_loop().time
+    try:
+        while True:
+            msg = await pending if pending else await anext(stream, None)
+            pending = None
+            if msg is None:
+                return
+            if (not listener or not listener.enabled or not listener.transcribes
+                    or not listener.item_id or listener.ready.is_set()
+                    or msg.type != WSMsgType.TEXT or '"response.done"' not in msg.data):
+                yield msg
+                continue
+            detail = json.loads(msg.data)
+            response = detail.get("response") or {}
+            if detail.get("type") != "response.done" or response.get("status") != "completed":
+                yield msg
+                continue
+            item = listener.item_id
+            deadline = clock() + (0 if listener.waited else grace)
+            for _ in range(24):
+                left = deadline - clock()
+                if left <= 0 or listener.item_id != item or listener.ready.is_set():
+                    break
+                pending = asyncio.ensure_future(anext(stream, None))
+                done, _ = await asyncio.wait({pending}, timeout=left)
+                if not done:
+                    break
+                nxt = pending.result()
+                if nxt is None or nxt.type != WSMsgType.TEXT:
+                    break
+                part = json.loads(nxt.data)
+                kind = part.get("type", "")
+                if not (kind == "rate_limits.updated" or
+                        (kind.startswith("conversation.item.input_audio_transcription.")
+                         and part.get("item_id") == item)):
+                    break
+                pending = None
+                yield nxt
+            # A local book call may still be awaiting its own caption in a
+            # separate task. Otherwise an overdue "stop" must never reach the
+            # satellite when it is already listening to the next question.
+            if (listener.item_id == item and not listener.ready.is_set() and
+                    not any(o.get("type") == "function_call" for o in response.get("output", []))):
+                listener.item_id = None
+            yield msg
+    finally:
+        if pending:
+            pending.cancel()
+            await asyncio.gather(pending, return_exceptions=True)
+
+
+async def forward(source, destination, *, from_echo=False, device_instructions="", motion=None, listener=None, speaker=None):
     level = None if from_echo else SpeechLevel()
-    async for msg in source:
+    stream = ordered_replies(source, listener if speaker and not from_echo else None)
+    async with aclosing(stream):
+        await forward_events(stream, source, destination, from_echo, device_instructions, motion, listener, speaker, level)
+
+
+async def forward_events(stream, source, destination, from_echo, device_instructions, motion, listener, speaker, level):
+    async for msg in stream:
         if msg.type != WSMsgType.TEXT:
             return
         data = msg.data
@@ -62,28 +115,76 @@ async def forward(source, destination, *, from_echo=False, device_instructions="
                     "Adapt the length to the question, with no lists,",
                 ).replace("Answer briefly.", "Adapt the length to the question.")
                 session["instructions"] = "\n".join((prompt, CHARACTER, device_instructions))
+                if speaker:
+                    session["output_modalities"] = ["text"]
+                    session.get("audio", {}).pop("output", None)
+                    session["instructions"] += "\n" + TEXT_MODE
                 if listener:
                     listener.configure(session)
                 data = json.dumps(event)
+            if speaker and event.get("type") in ("response.cancel", "conversation.item.truncate"):
+                if speaker.interrupt(event):
+                    motion.observe(event, from_echo=True)
+                    continue
             if listener and not await listener.allow(event, source, destination):
                 # Locally completed fragments have no upstream audio.done
                 # event to return the display to the next listening phase.
                 if motion and motion.phase == "processing" and event.get("type") == "response.create":
                     motion.select("listening")
                 continue
+            if listener and listener.enabled and motion and event["type"] == "input_audio_buffer.append":
+                motion.attend(listener.evidence)
         else:
             event = json.loads(data)
             if listener and not listener.observe(event):
+                if event.get("type") == "input_audio_buffer.committed" and event.get("item_id"):
+                    await source.send_json({"type":"conversation.item.delete", "item_id":event["item_id"]})
                 continue
+            if speaker:
+                kind = event.get("type")
+                if kind in ("response.output_text.delta", "response.output_text.done"):
+                    speaker.preconnect()
+                    continue
+                if kind in ("response.content_part.added", "response.content_part.done") and event.get("part", {}).get("type") == "output_text":
+                    continue
+                item = event.get("item") or {}
+                if kind in ("response.output_item.added", "response.output_item.done") and item.get("type") == "message":
+                    if kind == "response.output_item.added":
+                        speaker.preconnect()
+                    continue
+                if kind in ("conversation.item.added", "conversation.item.done") and item.get("role") == "assistant":
+                    # Text items can also appear on the conversation stream.
+                    continue
+                if kind == "response.done":
+                    await speaker.finish(event, destination, motion, level)
+                    data = json.dumps(event)
             if event.get("type") in ("response.output_audio.delta", "response.audio.delta"):
                 pcm = base64.b64decode(event["delta"], validate=True)
-                event["delta"] = base64.b64encode(level.process(pcm)).decode("ascii")
+                pcm = level.process(pcm)
+                event["delta"] = base64.b64encode(pcm).decode("ascii")
                 samples = len(pcm) // 2
                 data = json.dumps(event)
         await destination.send_str(data)
         if motion:
             motion.observe(event, from_echo=from_echo, samples=samples,
-                           energy=level.energy if samples else 0)
+                           energy=level.energy if samples else 0, pcm=pcm if samples else None)
+
+
+async def open_voice(client, model, key):
+    # Retry only a lost transport during the initial handshake. At this
+    # point no session, audio or tool data has ever been sent.
+    for attempt in range(2):
+        try:
+            return await client.ws_connect(
+                "wss://api.openai.com/v1/realtime", params={"model": model},
+                headers={"Authorization": "Bearer " + key},
+                timeout=ClientWSTimeout(ws_close=1.5))
+        except (ClientConnectorSSLError, TimeoutError):
+            raise
+        except ClientConnectionError:
+            if attempt:
+                raise
+            await asyncio.sleep(.10)
 
 
 def make_app(options):
@@ -141,11 +242,7 @@ def make_app(options):
         try:
             try:
                 async with asyncio.timeout(VOICE_CONNECT_TIMEOUT):
-                    upstream = await request.app[CLIENT].ws_connect(
-                        "wss://api.openai.com/v1/realtime", params={"model": MODEL},
-                        headers={"Authorization": "Bearer " + options["openai_key"]},
-                        timeout=ClientWSTimeout(ws_close=1.5),
-                    )
+                    upstream = await open_voice(request.app[CLIENT], MODEL, options["openai_key"])
             except TimeoutError:
                 LOGGER.warning("OpenAI Realtime connection timed out")
                 raise web.HTTPGatewayTimeout() from None
@@ -158,13 +255,15 @@ def make_app(options):
                 context = await asyncio.to_thread(scene_context)
                 motion = VoiceMotion()
                 listener = Listener()
+                speaker = (LiveVoice(request.app[CLIENT], options["openai_key"])
+                           if options.get("speech_model") == LIVE_MODEL else None)
                 tasks = (
                     asyncio.create_task(forward(
                         downstream, upstream, from_echo=True,
                         device_instructions=options.get("device_instructions", "") + "\n" + context,
-                        motion=motion, listener=listener,
+                        motion=motion, listener=listener, speaker=speaker,
                     )),
-                    asyncio.create_task(forward(upstream, downstream, motion=motion, listener=listener)),
+                    asyncio.create_task(forward(upstream, downstream, motion=motion, listener=listener, speaker=speaker)),
                 )
                 try:
                     completed, _ = await asyncio.wait(
@@ -180,8 +279,15 @@ def make_app(options):
                 finally:
                     for task in tasks:
                         task.cancel()
-                    await asyncio.gather(*tasks, return_exceptions=True)
-                    motion.close()
+                    # The peer can close the transport while this handler is
+                    # waiting for the two stream tasks to unwind. Always tell
+                    # the display the turn ended, even on a second cancellation.
+                    try:
+                        await asyncio.gather(*tasks, return_exceptions=True)
+                    finally:
+                        motion.close()
+                    if speaker:
+                        await speaker.close()
                 return downstream
             finally:
                 # The last reply may have ended locally while the upstream

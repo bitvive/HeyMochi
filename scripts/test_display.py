@@ -14,6 +14,17 @@ import house
 
 
 class VisitTests(unittest.TestCase):
+    def test_missing_scene_still_notifies_guarded_return_once(self):
+        view = house.House(SimpleNamespace(phase="idle", since=time.monotonic(), select=lambda phase: None))
+        view.before_phase("listening")
+        view.cue({"phase": "listening"})
+        view.cue({"phase": "idle"})
+        self.assertTrue(view.return_requested.is_set())
+        self.assertEqual(view.finished_turn, view.resume["turn"])
+        view.return_requested.clear()
+        view.cue({"phase": "idle"})
+        self.assertFalse(view.return_requested.is_set())
+
     def test_only_a_still_active_nap_outlives_the_normal_scene_timeout(self):
         now = time.time()
         for action, age, remaining, wake in [
@@ -33,6 +44,25 @@ class VisitTests(unittest.TestCase):
 
 
 class FaceTests(unittest.TestCase):
+    def test_ten_reply_poses_follow_energy_and_settle(self):
+        previous = animation.sample("denken", .8)
+        moods = ("warm", "frech", "muffelig", "staunen", "stolz", "sanft", "sachlich", "trotzig", "grummeln", "zuversicht")
+        self.assertEqual({key[6:] for key in animation.TABLE["poses"] if key.startswith("reply_")}, set(moods))
+        frames = set()
+        for mood in moods:
+            def at(t, energy=0):
+                return animation.phase_pose("responding", t, previous, False, energy, mood)
+            self.assertEqual(at(0), previous)
+            self.assertGreater(at(.52, 1).stretch, at(.52).stretch)
+            frames.add(animation.face(house.WEB / "assets/haus", at(.52)).tobytes())
+            action = "reply_"+mood if mood in ("sanft", "sachlich") else "antworten"
+            base = animation.sample(action, 2)
+            calm = .62 if mood in ("sanft", "sachlich") else 1
+            self.assertEqual(at(2), base._replace(
+                stretch=base.stretch-calm*.015*base.syllable,
+                puff=base.puff-.19*base.syllable, shine=min(1, base.shine)))
+        self.assertEqual(len(frames), len(moods))
+
     def test_eye_motion_reuses_the_same_scaled_pixels(self):
         # Moving the gaze needs another composite, but no image resampling.
         folder = house.WEB / "assets/haus"

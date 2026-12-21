@@ -15,11 +15,11 @@ BLUEPRINT = "blueprints/automation/heymochi/"
 
 def payload_files():
     files = [ROOM + f for f in (
-        "index.html", "mochi.js", "haus.js", "gegenstaende.js", "tageslicht.js",
-        "weihnachten.js", "zimmer.js", "zimmer.css", "setup.html", "setup.css", "setup.js",
+        "index.html", "mochi.js", "mimik.js", "haus.js", "gegenstaende.js", "tageslicht.js",
+        "weihnachten.js", "geschichten.js", "zimmer.js", "zimmer.css", "setup.html", "setup.css", "setup.js",
         "wake/hey_mochi.json", "wake/hey_mochi.tflite", "assets/haus/mochi.png",
     )]
-    rooms = ("winterstube", "schlafzimmer", "kueche", "bad", "waschraum", "garage")
+    rooms = ("winterstube", "schlafzimmer", "kueche", "bad", "waschraum", "garage", "simulator")
     sprites = ("auge-links", "auge-rechts", "koerper", "buch", "kissen", "kuehlschrank", "teetisch", "teeschale")
     for image in (*rooms, *(r + "-klein" for r in rooms), *(r + "-fest" for r in rooms),
                   *(r + "-fest-klein" for r in rooms), *sprites):
@@ -85,16 +85,21 @@ def build(out, refresh):
     # only to regenerate motion data after changing the animation sources.
     poses = live / "mochi_turn_display/poses.json"
     digest = hashlib.sha256()
-    for name in ("mochi.js", "haus.js", "weihnachten.js"):
+    for name in ("mochi.js", "mimik.js", "haus.js", "weihnachten.js", "geschichten.js"):
         digest.update((web / name).read_bytes())
     if refresh:
         generated_file(poses, subprocess.check_output(
             ["node", str(REPO / "scripts/turn-poses.cjs"), str(web)]), True)
     if json.loads(poses.read_text())["source"] != digest.hexdigest():
         raise ValueError("Regenerate the display poses with --refresh")
-    for app in ("mochi_realtime", "mochi_turn_display"):
+    app_files = {
+        "mochi_realtime": ("character.py", "live_pcm.py", "live_voice.py", "motion.py",
+                           "speech_level.py", "listening.py", "cues.json"),
+        "mochi_turn_display": ("house.py", "animation.py", "poses.json"),
+    }
+    for app, sources in app_files.items():
         base = "live/addons/" + app + "/"
-        for name in ("config.yaml", "CHANGELOG.md", "Dockerfile", "server.py", *(("motion.py", "speech_level.py", "listening.py", "cues.json") if app == "mochi_realtime" else ("house.py", "animation.py", "poses.json"))):
+        for name in ("config.yaml", "CHANGELOG.md", "Dockerfile", "server.py", *sources):
             content[base + name] = (live / app / name).read_bytes()
     base = "live/addons/mochi_turn_display/"
     display = live / "mochi_turn_display"

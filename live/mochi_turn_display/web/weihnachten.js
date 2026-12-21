@@ -180,6 +180,10 @@
         ['muetze','Zipfelmütze aufsetzen',9,[392,403],[131,69,42,38]]
       ]
     },
+    simulator:{
+      detail:'Über dem Simulator leuchtet eine kleine Lichterkette.',
+      hint:'',lights:[[95,51],[263,52],[432,54],[603,50],[768,48],[931,50]],actions:[]
+    },
     garage:{
       detail:'Auf dem Autodach sind Päckchen gestapelt. Ein Kranz ziert den Kühlergrill.',
       hint:'Tippe auf die Dachpakete oder den Kranz am Auto.',

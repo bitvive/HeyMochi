@@ -54,7 +54,7 @@ async function main(){
     await page.waitForTimeout(1800);
     const result={initial,kitchen,latest,decor:drawn.includes('kueche-fest.webp'),
       pantry:drawn.includes('kuehlschrank.webp'),bad:attempts.get('bad.webp'),
-      actor:drawn.includes('koerper.webp')};
+      actor:drawn.includes('auge-links.webp')&&drawn.includes('auge-rechts.webp')};
     console.log(JSON.stringify({version:browser.version(),...result}));
     assert.deepEqual(result,{
       initial:{name:'winterstube.webp',width:960},kitchen:{name:'kueche.webp',width:960},
