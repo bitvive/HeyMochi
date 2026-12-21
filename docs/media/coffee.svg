@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="264" height="56" viewBox="0 0 264 56">
+  <title>Buy me a coffee on Ko-fi</title>
+  <rect width="264" height="56" rx="11" fill="#ffdd00"/>
+  <g fill="none" stroke="#101426" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path fill="white" d="M39 21h5a7 7 0 0 1 0 14h-6z"/>
+    <path fill="white" d="M13 20h29v11q0 11-11 11h-7q-11 0-11-11z"/>
+    <path d="M23 14l1-4m7 4 1-4"/>
+    <path fill="#ff4747" stroke="none" d="M27.5 37l-6-6c-4-5 2-9 6-5 4-4 10 0 6 5z"/>
+    <g transform="translate(60 0) skewX(-9)">
+      <path d="M8 19v18M4 20C21 10 25 25 10 27C27 26 19 41 6 37M24 25C21 44 29 38 32 25Q30 44 36 34M39 25Q37 49 47 25C47 51 35 48 38 43Q39 41 49 35"/>
+      <path d="M59 25v12C62 20 68 21 66 37C70 20 76 22 74 33Q74 42 80 34M80 33C94 30 85 19 81 28Q76 42 90 35"/>
+      <path d="M110 27C103 18 96 39 104 37Q109 36 110 25Q108 44 115 34"/>
+      <path d="M134 28C134 20 124 25 125 34Q126 42 137 33M145 26C138 20 134 37 141 37C147 37 149 24 143 25Q145 31 152 27"/>
+      <path d="M154 29C163 15 156 10 154 18C152 26 158 46 153 46Q148 46 154 29L164 28C173 13 165 11 164 19C163 29 169 46 164 46Q159 46 164 28L173 26M173 33C187 30 178 19 174 28Q169 43 185 33C199 30 190 19 186 28Q181 42 195 34" transform="translate(15 0) scale(.905 1)"/>
+    </g>
+  </g>
+</svg>

@@ -1,8 +1,32 @@
-# ![HeyMochi! — a small rice cake in a snowy mountain teahouse](docs/media/hey-mochi-cover.webp)
+<p align="center">
+  <img src="docs/media/hey-mochi-cover.webp" width="720" alt="HeyMochi! — a little rice cake in a snowy mountain teahouse">
+</p>
 
-Mochi is a little rice cake who keeps you company on an Echo Show 5. Say something and his eyes turn toward you. As Home Assistant thinks, answers or needs you to try again, his expression changes with the conversation.
+<h1 align="center">HeyMochi!</h1>
 
-[Release v0.2.0](https://github.com/bitvive/HeyMochi/releases/tag/v0.2.0) · [Catalog submission #26](https://github.com/HuskerMinion/techo5-addons/issues/26) · [Room views](#room-views) · [Teaser & Trailer](#winterküche) · [Setup guide](mochi_setup/DOCS.md) · [Auf Deutsch](#auf-deutsch)
+<p align="center">
+  A little rice cake who keeps you company on your Echo Show 5.<br>
+  Speak to Home Assistant and watch Mochi listen, think and reply.
+</p>
+
+<p align="center">
+  <a href="#set-up-your-own-echo"><strong>Setup</strong></a> ·
+  <a href="#room-views">Rooms</a> ·
+  <a href="#winterküche">Films</a> ·
+  <a href="#over-the-air-updates">Updates</a> ·
+  <a href="mochi_setup/DOCS.md">Guide</a> ·
+  <a href="#auf-deutsch">Deutsch</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/bitvive/HeyMochi/releases/latest"><img src="https://img.shields.io/github/v/release/bitvive/HeyMochi" alt="Latest release"></a>
+  <a href="https://github.com/bitvive/HeyMochi/releases"><img src="https://img.shields.io/github/downloads/bitvive/HeyMochi/total" alt="Total release downloads"></a>
+  <a href="#set-up-your-own-echo"><img src="https://img.shields.io/badge/installer-preview-d87934" alt="Installer preview"></a>&nbsp;<a href="#license"><img src="https://img.shields.io/badge/add--on-MIT-39856b" alt="Add-on license MIT"></a>
+</p>
+
+<p align="center">
+  <a href="https://ko-fi.com/bitvive"><img src="docs/media/coffee.svg" width="244" alt="Buy me a coffee on Ko-fi"></a>
+</p>
 
 ## Set up your own Echo
 
@@ -81,6 +105,8 @@ The voice add-on brings **46 animation frames** to the five stages of an Assist 
 The portable release includes optional local Home Assistant apps for room-aware Realtime conversations, weather and daylight. On a physical Show 5, Mochi described the car he was polishing, woke to an audible “Hey Mochi” on the futon and resumed his routine after both conversations. [Live setup and device test](live/README.md)
 
 ## Native turn animations
+
+[Native add-on v0.2.0](https://github.com/bitvive/HeyMochi/releases/tag/v0.2.0) · [Catalog submission #26](https://github.com/HuskerMinion/techo5-addons/issues/26)
 
 The initial target is the **first-generation Echo Show 5** (`checkers`) running TECHO5 v1.6.66. Installation of this optional native turn style becomes available after the TECHO5 maintainer reviews the add-on and publishes it in the signed catalog.
 
