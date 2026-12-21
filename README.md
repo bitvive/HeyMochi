@@ -48,6 +48,10 @@
 
 [Deutsche Schritt-für-Schritt-Anleitung](mochi_setup/DOCS.md) · [Portable setup ZIP and checksum](https://github.com/bitvive/HeyMochi/releases/tag/setup-v0.6.0) · [TECHO5 firmware project](https://github.com/HuskerMinion/techo5)
 
+## Conversation timing
+
+Give Mochi **1.5 seconds** of quiet before she answers and **3 seconds** to wait for a follow-up after her reply. These optional Show 5 settings leave more room for a breath mid-question and shorten the wait when you’re done. [Setup and test results in German](docs/turn-timing.md) · [Home Assistant script blueprint](blueprints/script/heymochi/turn_timing.yaml)
+
 ## Over-the-air updates
 
 On Home Assistant OS, open **Settings → Updates** for **HeyMochi Setup** and the optional **Mochis Gesprächsanzeige** (display) and **Mochis Echtzeitstimme** (voice) apps installed from this repository. Home Assistant downloads the update over the network. The Echo keeps its saved room URL.
@@ -143,6 +147,8 @@ CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go build -mod=readonly -trimpath -bu
 The release workflow validates `addon.json` with TECHO5’s `mkcatalog` and runs the ARM binary through QEMU against TECHO5’s Show 5 simulator. All five phase images must render at 960 × 480 before publication. The release includes the binary, manifest, licenses and SHA-256 checksums. [Build and simulator results](https://github.com/bitvive/HeyMochi/actions/runs/47829303479)
 
 ## Auf Deutsch
+
+**Mochi unterbricht dich oder wartet zu lange?** [Sprechpause und Anschlussfragen getrennt einstellen](docs/turn-timing.md).
 
 **Privat erprobt auf einem einzigen Echo Show 5 Gen 1 mit älterer Firmware und TECHO5 v1.6.66.** Der Setup-Button installiert das Repository in der eigenen Home-Assistant-Instanz. Die Einrichtung prüft den verbundenen Echo und führt zu den persönlichen KI- und Google-Zugängen. [Zur Anleitung](mochi_setup/DOCS.md)
 
