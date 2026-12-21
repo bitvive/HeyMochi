@@ -11,7 +11,7 @@ from noise.connection import NoiseConnection
 from cryptography.exceptions import InvalidTag
 from noise.exceptions import NoiseHandshakeError, NoiseInvalidMessage
 from aiohttp import web
-from house import House, backdrop
+from house import House, backdrop, picture
 from animation import RATE, DONE_SECONDS
 
 ROOT = Path(__file__).parent / "frames"
@@ -28,6 +28,7 @@ class Display:
         self.changed = asyncio.Event()
         self.since = time.monotonic()
         self.clients = 0
+        self.last_frame = None
         self.house = House(self)
         self.done_timer = None
 
@@ -97,7 +98,7 @@ class Display:
             if (request.get("w"), request.get("h")) != SIZE:
                 await send(2, b"Display requires 960 x 480")
                 return
-            last = None
+            last = previous = None
             last_scene = None
             while not reader.at_eof():
                 self.house.clock()
@@ -110,15 +111,28 @@ class Display:
                     background = backdrop(*scene_key[:3])[1] if scene else ROOM
                     await send(1, bytes(4) + background)
                     last_scene = scene_key
-                    last = None
+                    last = previous = None
                 if changed.is_set():
                     continue
                 elapsed = time.monotonic()-since
                 n = int(elapsed*RATE[phase])
                 position = (since,phase,n)
                 if position != last:
-                    x,y,tile = self.house.tile(phase,n)
-                    await send(1,struct.pack(">HH",x,y)+tile)
+                    # Render once, but compute damage against what this client
+                    # actually received. A slow client may skip arbitrary frames.
+                    key = (scene_key,position)
+                    if self.last_frame is None or self.last_frame[0] != key:
+                        self.last_frame = key, self.house.render_tile(phase, n)
+                    frame = self.last_frame[1]
+                    # Rebase on phase changes and every two seconds.
+                    reset = last is None or last[:2] != position[:2] or last[2]//(2*RATE[phase]) != n//(2*RATE[phase])
+                    patch = picture(frame, None if reset else previous)
+                    if patch:
+                        x, y, tile = patch
+                        await send(1, struct.pack(">HH", x, y)+tile)
+                    else:
+                        await send(6, b"")
+                    previous = frame
                     last = position
                 else:
                     await send(6,b"")

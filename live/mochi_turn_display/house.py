@@ -11,7 +11,7 @@ import socket
 import time
 
 from aiohttp import ClientError, ClientSession, ClientTimeout, web
-from PIL import Image
+from PIL import Image, ImageChops
 import animation
 
 WEB = Path(__file__).parent / "web"
@@ -35,8 +35,27 @@ TILE_W, TILE_H = 304, 288
 
 def jpeg(im):
     stream = io.BytesIO()
-    im.convert("RGB").save(stream, "JPEG", quality=86)
+    rgb = im if im.mode == "RGB" else im.convert("RGB")
+    rgb.save(stream, "JPEG", quality=86)
     return stream.getvalue()
+
+
+def picture(frame, previous):
+    """Send only changed JPEG blocks relative to this client's last successful frame."""
+    x, y, image = frame
+    if previous is not None and previous[:2] == (x, y) and previous[2].size == image.size:
+        box = ImageChops.difference(image, previous[2]).getbbox()
+        if box is None:
+            return None
+        # Keep the original 4:2:0 JPEG block grid. Cover both the old
+        # silhouette and the new one, including antialiasing and shadows.
+        left, top, right, bottom = box
+        left, top = left//16*16, top//16*16
+        right = min(image.width, (right+15)//16*16)
+        bottom = min(image.height, (bottom+15)//16*16)
+        image = image.crop((left, top, right, bottom))
+        x, y = x+left, y+top
+    return x, y, jpeg(image)
 
 
 FURNITURE = (("kissen",139,377,143,372),("buch",263,424,110,415),
@@ -310,6 +329,9 @@ class House:
         if self.display.phase=="idle":
             if scene.get("displayVersion") == self.version:
                 data["displayVersion"] = self.version
+                hz = scene.get("paintHz")
+                if type(hz) in (float,int) and 0 < hz <= 65:
+                    data["paintHz"] = round(hz,1)
             self.scene=data
             tmp=SHARED / "szene.tmp"
             tmp.write_text(json.dumps(data))
@@ -324,7 +346,7 @@ class House:
         return animation.phase_pose(phase, elapsed, self.previous, waking, self.envelope, self.mood,
                                     self.trailing, mirror=self.mirror, focus=self.focus, nod=nod)
 
-    def tile(self, phase, n):
+    def render_tile(self, phase, n):
         scene = self.turn_scene
         if scene:
             bg,_ = backdrop(scene["room"],scene.get("shade",0),scene.get("fest",False))
@@ -350,7 +372,10 @@ class House:
                     continue
                 prop = furniture(name,width,scene.get("shade",0))
                 tile.paste(prop,(px-left-width//2,py-top-prop.height),prop)
-        return left,top,jpeg(tile)
+        return left, top, tile
+
+    def tile(self, phase, n):
+        return picture(self.render_tile(phase, n), None)
 
     def app(self):
         app=web.Application(client_max_size=4096)

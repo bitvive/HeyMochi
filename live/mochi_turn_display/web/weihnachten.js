@@ -211,9 +211,13 @@
     const image=new Image();layers.set(room,image);
     window.Mochi.loadAsset(image,room+'-fest',repaint,()=>layers.delete(room));
   }
-  function background(c,room,t,id,p){
+  function decoration(room){
     const layer=layers.get(room);
-    if(!layer?.naturalWidth)return;
+    return layer?.naturalWidth?layer:null;
+  }
+  function background(c,room,t,id,p,alreadyDrawn=false){
+    const layer=decoration(room);
+    if(!layer)return;
     if(id==='schneekugel'){
       // Lift just the glass and its base clear of the shelf, keeping the light cord fixed.
       c.drawImage(layer,0,0,960,126,0,0,960,126);
@@ -223,7 +227,7 @@
       const u=pulse(p,.08,.56);
       c.save();c.translate(580+u*5*sin(p*48),164-9*u);c.rotate(.22*u*sin(p*48));
       c.drawImage(layer,542,126,75,80,-38,-38,75,80);c.restore();
-    }else c.drawImage(layer,0,0);
+    }else if(!alreadyDrawn)c.drawImage(layer,0,0);
     const asleep=id==='schlafen'||id==='mittagsschlaf';
     if(asleep)return;
     scenes[room].lights.forEach(([x,y,r=21],i)=>{
@@ -465,5 +469,5 @@
     const note=score[id]?.find(([at])=>previous<at&&now>=at);
     return note?'glocke-'+note[1]:null;
   }
-  window.MochiFest={art,chime,scenes,ids,inSeason,prepare,background,foreground};
+  window.MochiFest={art,chime,scenes,ids,inSeason,prepare,decoration,background,foreground};
 })();

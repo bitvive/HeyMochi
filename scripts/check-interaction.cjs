@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');
 const path=require('node:path');
 const {pathToFileURL}=require('node:url');
 const root=path.resolve(process.argv.slice(2).find(arg=>!arg.startsWith('--'))||path.join(__dirname,'../mochi_setup/payload/www/heymochi'));
-const url=pathToFileURL(path.join(root,'index.html')).href+'?display&fest=an';
+const url=pathToFileURL(path.join(root,'index.html')).href+'?display&live&fest=an';
 async function main(){
   const browser=await (process.argv.includes('--webkit')?webkit:chromium).launch();
   try{

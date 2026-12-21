@@ -28,13 +28,17 @@
   <a href="https://ko-fi.com/bitvive"><img src="docs/media/coffee.svg" width="244" alt="Buy me a coffee on Ko-fi"></a>
 </p>
 
-## See the new gestures in Setup 0.6.0
+## Setup 0.6.1 · Less work for the Show 5
 
-![The same conversation side by side. On the right Mochi looks up, nods during a pause and moves with the rhythm of her reply.](docs/media/mochi-dialog.gif)
+![The orange frame shows the whole tile in 0.6.0. The mint frame follows the smaller region sent by 0.6.1.](docs/media/mochi-performance.gif)
 
-**Before on the left, now on the right.** Both versions follow the same simulated conversation. Watch the eyes move first, then the cheeks and body follow. The optional voice and display apps share timing cues for these gestures. No microphone audio goes to the display.
+**Watch the outlines.** The old display sent the entire orange rectangle whenever Mochi moved. The new one usually sends just the area inside the mint rectangle. Both sides show the same animation, with all 288 contour points. The outlines appear only in this demo.
 
-[Download Setup 0.6.0](https://github.com/bitvive/HeyMochi/releases/tag/setup-v0.6.0) · [What's new](mochi_setup/CHANGELOG.md)
+Across 1,638 simulated frames in seven rooms, the Show had **65.7% fewer pixels to decode** and received **65.1% fewer JPEG bytes** for Mochi. The test covers the animated tiles and excludes room backgrounds and network headers. [Reproduce the measurement](scripts/measure-tiles.py) with the display app dependencies installed.
+
+The live room draws the first reaction as soon as you touch Mochi. During a spoken question, a pause can trigger a thinking gesture and prepare the optional GPT-Live connection. Keep talking and Mochi returns to listening. The Show still decides when the question ends.
+
+[Download Setup 0.6.1](https://github.com/bitvive/HeyMochi/releases/tag/setup-v0.6.1) · [What's new](mochi_setup/CHANGELOG.md) · [Watch the gesture comparison from 0.6.0](docs/media/mochi-dialog.gif)
 
 ## Set up your own Echo
 
@@ -46,7 +50,7 @@
 2. Use **Setup starten** above. In the Home Assistant OS app store install and start **HeyMochi Setup**. It checks for a connected TECHO5 Show 5 before installing the room and automation blueprints. If several are paired, set the app's **satellite** option to the intended Assist satellite entity ID.
 3. In your own Home Assistant, open **/local/heymochi/setup.html**. Connect your own OpenAI or Anthropic account, optionally authorize Google Calendar or Tasks, and assign your voice assistant to the Echo. The guide also covers the TECHO5 browser, wake word and an end-to-end voice test.
 
-[Deutsche Schritt-für-Schritt-Anleitung](mochi_setup/DOCS.md) · [Portable setup ZIP and checksum](https://github.com/bitvive/HeyMochi/releases/tag/setup-v0.6.0) · [TECHO5 firmware project](https://github.com/HuskerMinion/techo5)
+[Deutsche Schritt-für-Schritt-Anleitung](mochi_setup/DOCS.md) · [Portable setup ZIP and checksum](https://github.com/bitvive/HeyMochi/releases/tag/setup-v0.6.1) · [TECHO5 firmware project](https://github.com/HuskerMinion/techo5)
 
 ## Conversation timing
 

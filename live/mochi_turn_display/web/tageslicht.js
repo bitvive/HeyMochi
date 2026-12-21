@@ -117,5 +117,10 @@
       c.fillStyle='rgba(25,32,63,'+(.22*(1-day))+')'; c.fillRect(0,0,960,480);
     }
   }
-  window.MochiHimmel={current,paint,update};
+  // Only a settled, particle-free sky can be baked into the Show backdrop.
+  function settled(room){
+    return visible?.room===room && visible.v===current() && !previous &&
+      !['regen','schnee','sturm'].includes(visible.v.kind);
+  }
+  window.MochiHimmel={current,paint,update,settled};
 })();

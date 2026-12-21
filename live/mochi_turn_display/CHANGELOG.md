@@ -1,3 +1,8 @@
+# 0.3.3
+
+- Der Show empfängt pro Verbindung nur den geänderten Bildbereich. Beim Phasenwechsel und spätestens nach zwei Sekunden erhält er wieder die ganze Figur.
+- Die Live-Ansicht zeichnet die erste Berührungsreaktion direkt und speichert ruhige Hintergründe zwischen. Beim Ziehen braucht sie die Bildschirmgröße nur einmal zu messen.
+
 # 0.3.2
 
 - Mochi bewegt Augen, Wangen und Körper zeitversetzt. Die Kontur hat 288 Punkte. Beim Antworten folgt die Bewegung der Betonung, beim Zuhören reagiert Mochi auf Sprechpausen.

@@ -117,6 +117,12 @@ class LiveVoice:
             response["output"] = [i for i in response.get("output", []) if i.get("type") != "message"]
             await self.discard()
             return
+        # A long pause or tool round trip may outlive an unused connection.
+        # Retry only before sending session.start, never replay a spoken line.
+        if self.opening and self.opening.done():
+            if (self.opening.cancelled() or self.opening.exception() is not None
+                    or self.opening.result().closed):
+                self.opening = None
         self.preconnect()
         self.response = response["id"]
         self.item = next((i.get("id") for i in response["output"] if i.get("type") == "message"), None)

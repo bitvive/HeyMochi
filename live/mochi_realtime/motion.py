@@ -89,6 +89,7 @@ class VoiceMotion:
         self.end = 0
         self.timer = None
         self.focus_at = float("-inf")
+        self.preview = False
         self.response = None
         self.cancelled = False
         self.phase = None
@@ -105,7 +106,19 @@ class VoiceMotion:
         # Boolean on the private, local display socket only. No level, words,
         # sound samples, room data or browser state. Bursts coalesce.
         now = self.loop.time()
-        if self.phase == "listening" and now-self.focus_at >= .14 and evidence.attending():
+        if self.phase != "listening":
+            return
+        # The display may anticipate a pause, but only the Show commits audio.
+        # Count PCM windows so that a stalled network cannot look like silence.
+        if self.focus_at != float("-inf") and evidence.last_speech >= 0:
+            gap = len(evidence.levels) - 1 - evidence.last_speech
+            if self.preview and gap < 4:
+                self.preview = False
+                self.send(phase="listening")
+            elif not self.preview and gap >= 22:
+                self.preview = True
+                self.send(phase="processing")
+        if now-self.focus_at >= .14 and evidence.attending():
             self.focus_at = now
             self.send(focus=True)
 
@@ -113,6 +126,11 @@ class VoiceMotion:
         if self.timer:
             self.timer.cancel()
             self.timer = None
+        if self.preview:
+            self.preview = False
+            if phase == "listening":
+                self.send(phase=phase)
+                self.focus_at = float("-inf")
         if phase != self.phase:
             if phase == "responding" and self.mood:
                 self.send(phase=phase, mood=self.mood)
@@ -124,6 +142,9 @@ class VoiceMotion:
 
     def observe(self, event, *, from_echo, samples=0, energy=0, pcm=None):
         kind = event.get("type")
+        if from_echo and kind == "input_audio_buffer.clear" and self.phase == "listening":
+            self.select("listening")
+            self.focus_at = float("-inf")
         if kind == "response.cancel" and event.get("response_id") not in (None, self.response):
             return
         if kind in ("response.cancel", "conversation.item.truncate", "input_audio_buffer.speech_started"):

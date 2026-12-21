@@ -392,12 +392,13 @@
   function outline(a,sy,angle){
     const stress=clamp((1-sy)*4,-.7,1),lean=Math.sin(angle)*92;
     const spread=.62*stress+.54*a.puff;
+    const roll=a.roll+.64*stress,ground=lean/97/(sy*Math.sqrt(sy)),side=Math.abs(a.side);
     const rim=new Path2D();
     for(let i=0;i<contour.length;i++){
       const [x,y,cheek,ripple,weight,dimple,press,base,top,mass,flex]=contour[i];
-      let xx=x+cheek*spread+ripple*(a.roll+.64*stress)+a.sway*weight+a.crown*top+a.flex*flex;
-      if(a.side*x>0)xx-=press*Math.abs(a.side);
-      const yy=y+dimple*a.dent-lean*x/97*base/(sy*Math.sqrt(sy))
+      let xx=x+cheek*spread+ripple*roll+a.sway*weight+a.crown*top+a.flex*flex;
+      if(a.side*x>0)xx-=press*side;
+      const yy=y+dimple*a.dent-ground*x*base
         +mass*(a.jowl+.024*x*a.turn)+top*1.7*a.flex;
       if(i)rim.lineTo(xx,yy);else rim.moveTo(xx,yy);
     }

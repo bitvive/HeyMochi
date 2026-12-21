@@ -1,4 +1,5 @@
 """Regression tests for the live display, using only local assets and loopback."""
+import io
 import sys
 import time
 import unittest
@@ -14,6 +15,24 @@ import house
 
 
 class VisitTests(unittest.TestCase):
+    def test_patch_covers_old_and_new_positions_even_after_skipped_frames(self):
+        base = Image.new("RGB",(304,288),"white")
+        earlier = base.copy()
+        earlier.paste("black",(16,80,48,112))
+        later = base.copy()
+        later.paste("black",(145,131,166,143))
+        before, now = (73,42,earlier), (73,42,later)
+        self.assertIsNone(house.picture(now,now))
+        left,top,data = house.picture(now,before)
+        self.assertEqual((left,top),(73+16,42+80))
+        patch = Image.open(io.BytesIO(data))
+        self.assertEqual(patch.size,(160,64))
+        previous = Image.open(io.BytesIO(house.jpeg(earlier)))
+        previous.paste(patch,(left-73,top-42))
+        self.assertEqual(previous.tobytes(),Image.open(io.BytesIO(house.jpeg(later))).tobytes())
+        for prior in (None,(41,42,earlier),(73,42,base.crop((0,0,20,20)))):
+            self.assertEqual(house.picture(now,prior),(73,42,house.jpeg(later)))
+
     def test_missing_scene_still_notifies_guarded_return_once(self):
         view = house.House(SimpleNamespace(phase="idle", since=time.monotonic(), select=lambda phase: None))
         view.before_phase("listening")

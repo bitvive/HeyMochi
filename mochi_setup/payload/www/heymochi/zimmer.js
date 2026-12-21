@@ -2,8 +2,15 @@
   'use strict';
   const M=window.Mochi, E=window.MochiMimik, H=window.MochiHaus, rooms=H.rooms, F=window.MochiFest;
   const el=id=>document.getElementById(id);
-  const canvas=el('scene'), c=canvas.getContext('2d'), frame=document.querySelector('.frame'), background=frame.querySelector('.room');
   const media=matchMedia('(prefers-reduced-motion: reduce)'), query=new URLSearchParams(location.search);
+  // The Show renders the entire 960 × 480 surface in software. Reserve
+  // headroom for the microphone and the first frame after a touch.
+  const panel=query.has('display')&&query.has('live');
+  const canvas=el('scene'),frame=document.querySelector('.frame'),background=frame.querySelector('.room');
+  // Give the software compositor one opaque surface instead of blending
+  // a full-screen alpha layer on top of a second full-screen photo.
+  const c=canvas.getContext('2d',panel?{alpha:false,willReadFrequently:true}:undefined);
+  let frameCount=0,frameStart=0,frameRate=0;
   const storyButtons=new Map(), buttons=new Map(), roomButtons=new Map();
   const state={id:'ruhen',room:'winterstube',x:405,y:428,t:0,clock:0,auto:true,paused:media.matches,
     trip:null,blend:null,hold:0};
@@ -29,7 +36,7 @@
       const layer=button.querySelector('.fest-deko');
       if(festive&&!layer){
         const art=document.createElement('img');art.className='fest-deko';art.alt='';
-        art.width=200;art.height=100;art.src='assets/haus/'+room+'-fest-klein.webp';
+        if(panel)art.loading='lazy';art.width=200;art.height=100;art.src='assets/haus/'+room+'-fest-klein.webp';
         art.onerror=()=>art.remove();button.firstChild.after(art);
       }else if(!festive)layer?.remove();
     }
@@ -145,10 +152,10 @@
   }
   function drawRoom(ctx,id,t,pos,ambientTime,move={},room=state.room,pose=M.pose(id,t)){
     const home=room==='winterstube',water=pose.water??Number(inBath(id)), s=depth(pos.y);
-    window.MochiHimmel.paint(ctx,room,ambientTime,state.paused);
+    if(!move.baked)window.MochiHimmel.paint(ctx,room,ambientTime,state.paused);
     if(room==='bad')H.bath(ctx,ambientTime);
     const p=(t%M.activities[id].duration)/M.activities[id].duration;
-    if(festive)F.background(ctx,room,ambientTime,id,p);
+    if(festive)F.background(ctx,room,ambientTime,id,p,move.baked);
     const opacity=move.propVisibility??1,old=move.previous;
     if(old)roomEffects(ctx,old.id,old.p,old.pose,1-opacity);
     roomEffects(ctx,id,p,pose,opacity);
@@ -271,7 +278,7 @@
       still.setAttribute('aria-hidden','true');
       const ctx=still.getContext('2d');
       if(frame.classList.contains('night'))ctx.filter='brightness(.56) saturate(.80)';
-      ctx.drawImage(background,0,0,960,480);
+      if(!panel)ctx.drawImage(background,0,0,960,480);
       ctx.filter=frame.classList.contains('night')?'brightness(.83)':'none';
       ctx.drawImage(canvas,0,0);
       if(old){
@@ -290,11 +297,41 @@
     fade.onfinish=uncover;
   }
   let loaded=false, raf=0, timer=0, lastTime=null, nextPaint=0, hideTimeout, ticking=false;
+  // One reusable opaque surface (~1.76 MiB). Keep weather transitions,
+  // moving decorations, lights, the bath and all actor poses live.
+  let base, cached;
+  function paintBase(id){
+    const room=state.room, night=frame.classList.contains('night'), sky=window.MochiHimmel;
+    const baked=room!=='bad'&&id!=='schneekugel'&&sky.settled(room);
+    const art=baked&&festive?F.decoration(room):null;
+    const src=background.currentSrc||background.src;
+    const light=baked?sky.current():null;
+    if(!cached||cached.src!==src||cached.night!==night||cached.art!==art||cached.light!==light||cached.room!==room){
+      if(!base){
+        const layer=document.createElement('canvas');
+        layer.width=960;layer.height=480;
+        base=layer.getContext('2d',{alpha:false,willReadFrequently:true});
+      }
+      if(night)base.filter='brightness(.6747) saturate(.80)';
+      base.drawImage(background,0,0,960,480);
+      if(night)base.filter='none';
+      if(baked)sky.paint(base,room,state.clock,state.paused);
+      if(art)base.drawImage(art,0,0);
+      cached={src,night,art,light,room};
+    }
+    c.drawImage(base.canvas,0,0);
+    return baked;
+  }
   function paint(){
     if(!loaded)return;
-    c.clearRect(0,0,960,480);const v=current();
+    const v=current();
+    let baked=false;
+    if(panel){
+      if(!background.complete||!background.naturalWidth)return;
+      baked=paintBase(v.id);
+    }else c.clearRect(0,0,960,480);
     const opacity=state.blend?M.ease(state.blend.age/Math.min(.15,state.blend.duration)):1;
-    drawRoom(c,v.id,v.time,v,state.clock,{propVisibility:opacity,previous:state.blend?.previous},state.room,visiblePose(v));
+    drawRoom(c,v.id,v.time,v,state.clock,{baked,propVisibility:opacity,previous:state.blend?.previous},state.room,visiblePose(v));
   }
   const resting=()=>sleeping()&&!state.trip&&!state.blend&&!cover;
   function syncFrames(){
@@ -307,18 +344,41 @@
     }
     if(!raf&&!ticking)raf=requestAnimationFrame(tick);
   }
+  function urgentFrame(){
+    if(!panel||!loaded||document.hidden||state.paused)return;
+    if(timer&&!resting()){clearTimeout(timer);timer=0;}
+    nextPaint=0;
+    syncFrames();
+  }
   function tick(now){
     raf=0;if(state.paused||document.hidden){lastTime=null;return;}
     // Use vsync directly. A timeout *then* rAF regularly misses the intended
     // refresh. On fast panels limit rendering to roughly 60 frames per second.
     if(now<nextPaint-1){raf=requestAnimationFrame(tick);return;}
-    const dt=lastTime===null?0:Math.min((now-lastTime)/1000,resting() ? .18 : .065);
+    const dt=lastTime===null?0:Math.min(Math.max(0,now-lastTime)/1000,resting() ? .18 : panel ? .16 : .065);
     lastTime=now;
     ticking=true;advance(dt);ticking=false;paint();
     if(state.paused||document.hidden)return;
-    const sleep=resting(), interval=sleep?125:1000/60;
+    const sleep=resting();
+    const active=state.trip||state.blend||contact||voice||attention.weight>.02||cover;
+    const calm=state.id==='ruhen'||state.id==='lesen'||state.id==='schnee'||state.id==='tee';
+    const interval=sleep?125:!panel?1000/60:active?1000/30:calm?100:1000/18;
     nextPaint=(Math.abs(now-nextPaint)<interval?nextPaint:now)+interval;
-    if(sleep){
+    if(panel){
+      if(!frameStart||now-frameStart>10000){frameStart=now;frameCount=0;}
+      else frameCount++;
+      if(now-frameStart>=4000){
+        frameRate=Math.round(frameCount*10000/(now-frameStart))/10;
+        frameStart=now;frameCount=0;
+      }
+    }
+    if(panel&&interval>34){
+      // No spin between slow frames. Input cancels this timer immediately.
+      // Leave a scheduling gap even if the previous frame overran. Using
+      // the completion time prevents an overloaded renderer from spinning.
+      const delay=Math.max(calm?56:26,nextPaint-performance.now()-17);
+      timer=setTimeout(()=>{timer=0;syncFrames();},delay);
+    }else if(sleep){
       timer=setTimeout(()=>{timer=0;syncFrames();},Math.max(0,nextPaint-performance.now()-18));
     }else raf=requestAnimationFrame(tick);
   }
@@ -462,6 +522,7 @@
   // on the display itself. The relay only carries the current pose and turn time.
   function liveStatus(){
     const scene=snapshot();
+    if(panel&&frameRate)scene.paintHz=frameRate;
     if(state.auto&&!voice&&!sleeping()&&M.activities[state.id].group==='Alltag'){
       save('besuch',{at:Date.now(),id:state.id,room:state.room,festive,tourUntil,frozenAt,
         elapsed:state.t,hold:state.hold,paused:state.paused,quiet:Math.max(0,nextAmbient-state.clock),
@@ -647,7 +708,7 @@
   }
   for(const [room,info] of Object.entries(rooms)){
     const b=document.createElement('button');b.type='button';
-    const img=document.createElement('img');img.src='assets/haus/'+room+'-klein.webp';img.alt='';img.width=200;img.height=100;
+    const img=document.createElement('img');if(panel)img.loading='lazy';img.src='assets/haus/'+room+'-klein.webp';img.alt='';img.width=200;img.height=100;
     const label=document.createElement('span');label.textContent=info.label;b.append(img,label);
     b.addEventListener('click',()=>{choose(info.entry,room);reveal();});
     el('rooms').append(b);roomButtons.set(room,b);
@@ -825,14 +886,13 @@
   }
   function release(e){
     if(contact&&e.pointerId===contact.id&&contact.end===Infinity){
-      contact.end=state.clock;attention.until=state.clock+1.35;
+      contact.end=state.clock;attention.until=state.clock+1.35;urgentFrame();
     }
   }
   for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,release);
   canvas.addEventListener('pointermove',e=>{
     if(contact&&contact.id===e.pointerId&&contact.end===Infinity){
-      const box=canvas.getBoundingClientRect();
-      contact.target=M.clamp((e.clientX-contact.x)*960/box.width/70,-1,1);
+      contact.target=M.clamp((e.clientX-contact.x)*contact.gain,-1,1);
       return;
     }
     reveal();
@@ -842,7 +902,8 @@
     }
   });
   canvas.addEventListener('pointerdown',e=>{
-    reveal();const box=canvas.getBoundingClientRect(),x=(e.clientX-box.left)*960/box.width,y=(e.clientY-box.top)*480/box.height;
+    urgentFrame();const box=canvas.getBoundingClientRect(),x=(e.clientX-box.left)*960/box.width,y=(e.clientY-box.top)*480/box.height;
+    reveal();
     if(sleeping()&&Math.abs(x-state.x)<100&&y>=state.y-159&&y<=state.y+16){wake(null,true);return;}
     const room=rooms[state.room],stations=festive?[...F.scenes[state.room].stations,...room.stations]:room.stations;
     const hit=stations.find(([,cx,cy,rx,ry,shape])=>shape==='rect'?
@@ -856,8 +917,15 @@
       notice(x,y,true);
       const captured=e.isTrusted&&e.buttons===1&&e.isPrimary;
       if(captured)canvas.setPointerCapture(e.pointerId);
-      contact={id:e.pointerId,x:e.clientX,target:0,drag:0,start:state.clock,end:captured?Infinity:state.clock,
+      contact={id:e.pointerId,x:e.clientX,gain:960/box.width/70,target:0,drag:0,start:state.clock,end:captured?Infinity:state.clock,
         side:Math.abs(localX)>32?Math.sign(localX):0,crown:localY<-140,variant:taps++%3};
+      if(panel){
+        // Acknowledge pressure during the input event itself. Sample the
+        // contact just beyond its zero pose without advancing room time.
+        contact.start-=.035;
+        lastTime=performance.now();
+        paint();
+      }
     }
     else if(y>=room.floor-35)choose('ruhen',state.room,[M.clamp(x,108,850),M.clamp(y,room.floor,455)]);
     else notice(x,y,false);

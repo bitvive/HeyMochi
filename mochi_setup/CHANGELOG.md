@@ -1,3 +1,14 @@
+# 0.6.1 · Performance auf dem Echo Show 5
+
+![Links der bisherige Bildbereich, rechts der jeweils übertragene Ausschnitt](https://raw.githubusercontent.com/bitvive/HeyMochi/setup-v0.6.1/docs/media/mochi-performance.gif)
+
+- **Anzeige 0.3.3** überträgt im Gespräch meist nur den veränderten Bildausschnitt. Orange zeigt im Vergleich die bisherige Fläche, Mint die neue. Die Rahmen sind nur in der Vorschau sichtbar. Alle 288 Konturpunkte bleiben erhalten.
+- In einer Simulation mit 1.638 Bildern aus sieben Zimmern mussten für die Figur 65,7 % weniger Pixel dekodiert werden. Die JPEG-Datenmenge sank um 65,1 %. Die Messung erfasst weder die gesamte Prozessorlast noch die Antwortzeit im Raum.
+- In der Live-Ansicht reagiert Mochi direkt beim Berühren. Ruhige Zimmeransichten nutzen einen Zwischenspeicher für Hintergrund und Licht.
+- **Stimme 0.4.1** kann in einer Sprechpause die optionale GPT-Live-Verbindung vorbereiten. Beim Weitersprechen wechselt Mochi wieder zum Zuhören. Das Satzende bestimmt weiterhin der Show.
+
+**Update** · In Home Assistant die installierten Apps zwischen zwei Gesprächen aktualisieren. HeyMochi Setup einmal starten, sofern das die Update-Automation nicht schon erledigt. Die gespeicherte Zimmeradresse bleibt gleich. [Installationsanleitung](https://github.com/bitvive/HeyMochi/blob/setup-v0.6.1/mochi_setup/DOCS.md) · [Messskript](https://github.com/bitvive/HeyMochi/blob/setup-v0.6.1/scripts/measure-tiles.py)
+
 # 0.6.0
 
 - Sieben Zimmer und elf Geschichten, natürliche Blickwechsel und ein kurzes Nicken in Sprechpausen. Setup nach dem Update einmal starten und beide optionalen Apps aktualisieren.

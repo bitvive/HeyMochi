@@ -126,7 +126,13 @@ async def forward_events(stream, source, destination, from_echo, device_instruct
                 if speaker.interrupt(event):
                     motion.observe(event, from_echo=True)
                     continue
+            if speaker and not speaker.playing and event["type"] in ("input_audio_buffer.clear", "response.cancel"):
+                await speaker.discard()
             if listener and not await listener.allow(event, source, destination):
+                if speaker and not speaker.playing:
+                    await speaker.discard()
+                if motion and motion.preview:
+                    motion.select("listening")
                 # Locally completed fragments have no upstream audio.done
                 # event to return the display to the next listening phase.
                 if motion and motion.phase == "processing" and event.get("type") == "response.create":
@@ -134,6 +140,13 @@ async def forward_events(stream, source, destination, from_echo, device_instruct
                 continue
             if listener and listener.enabled and motion and event["type"] == "input_audio_buffer.append":
                 motion.attend(listener.evidence)
+                if speaker and motion.preview and not speaker.playing:
+                    # Open just the transport. Only a completed answer with
+                    # no pending tool calls may start the speech session.
+                    speaker.preconnect()
+            if (speaker and listener and listener.enabled and not speaker.playing
+                    and event["type"] == "input_audio_buffer.commit" and listener.pending == "clear"):
+                speaker.preconnect()
         else:
             event = json.loads(data)
             if listener and not listener.observe(event):

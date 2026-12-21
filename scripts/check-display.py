@@ -102,7 +102,8 @@ async def run():
                     assert (x,y)==(0,0)
                     backgrounds += 1
                     continue
-                assert image.size==(house.TILE_W,house.TILE_H)
+                assert 0 < image.width <= house.TILE_W and 0 < image.height <= house.TILE_H
+                assert image.width % 16 == image.height % 16 == 0
                 assert x+image.width <=960 and y+image.height<=480
                 key = (display.since,display.phase)
                 now = time.monotonic()

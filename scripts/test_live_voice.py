@@ -110,6 +110,57 @@ class LiveTests(unittest.IsolatedAsyncioTestCase):
                 return events
         self.fail("no final response")
 
+    async def test_pause_preview_never_commits_or_blocks_continuation(self):
+        from unittest.mock import Mock, call
+        voice=motion.VoiceMotion()
+        self.addCleanup(voice.close)
+        voice.send=Mock()
+        ev=Mock(levels=[1]*10,last_speech=9)
+        ev.attending.return_value=True
+        voice.attend(ev)
+        ev.attending.return_value=False
+        ev.levels.extend([0]*21)
+        voice.attend(ev)
+        self.assertFalse(voice.preview)
+        ev.levels.append(0)
+        voice.attend(ev)
+        voice.attend(ev)
+        self.assertEqual(voice.phase,"listening")
+        ev.last_speech=len(ev.levels)-1
+        voice.attend(ev)
+        self.assertEqual(voice.send.call_args_list,[call(focus=True),call(phase="processing"),call(phase="listening")])
+        ev.levels.extend([0]*22)
+        voice.attend(ev)
+        voice.observe({"type":"input_audio_buffer.clear"},from_echo=True)
+        self.assertFalse(voice.preview)
+        voice.send.assert_called_with(phase="listening")
+
+    async def test_prepared_socket_is_replaced_if_closed_before_answer(self):
+        from unittest.mock import AsyncMock, Mock
+        async with ClientSession() as client:
+            voice = live_voice.LiveVoice(client, "test")
+            voice.opening = asyncio.get_running_loop().create_future()
+            voice.opening.set_result(Mock(closed=True))
+            echo = AsyncMock()
+            await voice.finish(answer("[warm] Guten Morgen!"), echo, Mock(cancelled=False), None)
+            await voice.close()
+            self.assertEqual(len(self.starts), 1)
+            self.assertEqual(echo.send_json.await_args_list[0].args[0]["type"], "response.output_audio.delta")
+
+    async def test_pause_prepares_transport_without_authorizing_speech(self):
+        fmt = {"turn_detection":None, "format":{"type":"audio/pcm", "rate":24000}}
+        await self.echo.send_json({"type":"session.update","session":{"audio":{"input":fmt}}})
+        await asyncio.wait_for(self.inputs.get(),2)
+        pcm = base64.b64encode(bytes(960)).decode()
+        with patch.object(motion.VoiceMotion,"attend",lambda actor, evidence: setattr(actor,"preview",True)):
+            await self.echo.send_json({"type":"input_audio_buffer.append","audio":pcm})
+            await asyncio.wait_for(self.ready.wait(),2)
+        await self.echo.send_json({"type":"input_audio_buffer.clear"})
+        for kind in ("input_audio_buffer.append","input_audio_buffer.clear"):
+            self.assertEqual((await asyncio.wait_for(self.inputs.get(),2))["type"],kind)
+        self.assertFalse(self.starts)
+        self.assertFalse(self.lines)
+
     async def test_session_end_survives_cancel_during_task_cleanup(self):
         gather = asyncio.gather
         cancelled = asyncio.Event()

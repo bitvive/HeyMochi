@@ -1,3 +1,8 @@
+# 0.4.1
+
+- Nach erkannter Sprache kann Mochi ab 440 ms Pause nachdenklich schauen und die optionale GPT-Live-Verbindung vorbereiten. Wenn du weitersprichst, wechselt die Anzeige zum Zuhören zurück. Erst die fertige Antwort wird zur Sprachausgabe freigegeben.
+- Verworfene Anfragen geben vorbereitete Verbindungen wieder frei. Bereits geschlossene Verbindungen werden vor der Ausgabe neu aufgebaut.
+
 # 0.4.0
 
 - Kurze Antworten, Störgeräusche und verspätete Transkripte werden getrennt behandelt. Die Anzeige erhält für die neuen Bewegungen ein Aufmerksamkeitssignal und die Stärke der gesprochenen Silben.
